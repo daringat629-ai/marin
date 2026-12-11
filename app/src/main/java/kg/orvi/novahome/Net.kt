@@ -5,8 +5,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.roundToInt
 
+data class WeatherNow(val temp: Int, val desc: String, val wind: Int) {
+    val tempText: String
+        get() = when {
+            temp > 0 -> "+$temp°"
+            temp < 0 -> "−${-temp}°"
+            else -> "0°"
+        }
+}
+
 object Weather {
-    fun fetch(lat: String, lon: String): String {
+    fun fetch(lat: String, lon: String): WeatherNow {
         val url = URL(
             "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
                 "&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto"
@@ -19,10 +28,8 @@ object Weather {
             val cur = JSONObject(body).getJSONObject("current")
             val t = cur.getDouble("temperature_2m").roundToInt()
             val code = cur.getInt("weather_code")
-            val wind = cur.optDouble("wind_speed_10m", Double.NaN)
-            val sign = if (t > 0) "+" else ""
-            val windText = if (wind.isNaN()) "" else " · ветер ${wind.roundToInt()} км/ч"
-            return "$sign$t° · ${describe(code)}$windText"
+            val wind = cur.optDouble("wind_speed_10m", 0.0)
+            return WeatherNow(t, describe(code), wind.roundToInt())
         } finally {
             c.disconnect()
         }

@@ -58,4 +58,30 @@ class Prefs(ctx: Context) {
     var lon: String
         get() = get("lon", "74.59")
         set(v) = put("lon", v)
+
+    /** 6 слотов дока, пустая строка = пустой слот. */
+    var dock: List<String>
+        get() {
+            val l = get("dock", "").split("|")
+            return List(6) { l.getOrElse(it) { "" } }
+        }
+        set(v) = put("dock", v.joinToString("|"))
+
+    var dockInit: Boolean
+        get() = p.getBoolean("dock_init", false)
+        set(v) {
+            p.edit().putBoolean("dock_init", v).apply()
+        }
+
+    var nightMode: Boolean
+        get() = p.getBoolean("night", true)
+        set(v) {
+            p.edit().putBoolean("night", v).apply()
+        }
+
+    var novaLock: Boolean
+        get() = p.getBoolean("nova_lock", false)
+        set(v) {
+            p.edit().putBoolean("nova_lock", v).apply()
+        }
 }
