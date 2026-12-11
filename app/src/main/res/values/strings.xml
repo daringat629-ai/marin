@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_desc">Nova Home: блокировка экрана двойным нажатием по часам. Больше ничего не читает и не делает.</string>
+</resources>
