@@ -114,7 +114,7 @@ object NovaClient {
 }
 
 /**
- * Клиент моста Рейны (her_bot, /api/*). Токен — API_TOKEN из .env her_bot.
+ * Клиент моста Рейны (her_bot, пути /api/state, /api/ask, /api/event). Токен — API_TOKEN из .env her_bot.
  */
 object ReinaClient {
     data class State(val status: String, val mood: String)
