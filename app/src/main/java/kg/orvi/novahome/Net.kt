@@ -112,3 +112,57 @@ object NovaClient {
         null
     }
 }
+
+/**
+ * Клиент моста Рейны (her_bot, /api/*). Токен — API_TOKEN из .env her_bot.
+ */
+object ReinaClient {
+    data class State(val status: String, val mood: String)
+
+    private fun conn(base: String, token: String, path: String, read: Int): HttpURLConnection {
+        val c = URL(base.trimEnd('/') + path).openConnection() as HttpURLConnection
+        c.connectTimeout = 3000
+        c.readTimeout = read
+        c.setRequestProperty("X-Token", token)
+        return c
+    }
+
+    fun state(base: String, token: String): State? = try {
+        val c = conn(base, token, "/api/state", 5000)
+        try {
+            if (c.responseCode !in 200..299) null
+            else {
+                val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                State(o.optString("status", "?"), o.optString("mood", "").substringBefore(" — "))
+            }
+        } finally {
+            c.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun post(base: String, token: String, path: String, text: String, read: Int): JSONObject {
+        val c = conn(base, token, path, read)
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            val body = JSONObject().put("from", "лаунчер (владелец)").put("text", text).toString()
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            if (code == 401) throw IllegalStateException("неверный токен Рейны")
+            if (code !in 200..299) throw IllegalStateException("мост Рейны: $code")
+            return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    fun ask(base: String, token: String, text: String): String =
+        post(base, token, "/api/ask", text, 90000).optString("answer", "…")
+
+    fun event(base: String, token: String, text: String) {
+        try { post(base, token, "/api/event", text, 8000) } catch (e: Exception) { }
+    }
+}

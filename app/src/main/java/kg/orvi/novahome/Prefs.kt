@@ -39,6 +39,20 @@ class Prefs(ctx: Context) {
         get() = get("nova_chat", "/chat")
         set(v) = put("nova_chat", v)
 
+    var reinaUrl: String
+        get() = get("reina_url", "http://127.0.0.1:8765")
+        set(v) = put("reina_url", v)
+
+    var reinaToken: String
+        get() = get("reina_token", "")
+        set(v) = put("reina_token", v)
+
+    var reinaLastEvent: Long
+        get() = p.getLong("reina_last_event", 0L)
+        set(v) {
+            p.edit().putLong("reina_last_event", v).apply()
+        }
+
     var lastReply: String
         get() = get("last_reply", "")
         set(v) = put("last_reply", v)

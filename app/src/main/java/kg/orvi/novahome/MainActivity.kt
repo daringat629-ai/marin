@@ -89,6 +89,7 @@ class MainActivity : Activity() {
     private lateinit var novaStatus: TextView
     private lateinit var novaReply: TextView
     private lateinit var novaInput: EditText
+    private lateinit var reinaLine: TextView
     private lateinit var mediaCard: View
     private lateinit var mediaTitle: TextView
     private lateinit var mediaArtist: TextView
@@ -349,6 +350,16 @@ class MainActivity : Activity() {
         })
         novaContent.addView(inputRow, matchWrap())
         home.addView(Ui.leftLine(this, novaContent), matchWrap())
+
+        // ---- Рейна ----
+        reinaLine = Ui.text(this, "РЕЙНА · …", 11f, Ui.DIM2, Ui.MEDIUM).apply {
+            letterSpacing = 0.18f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(18), dp(12), 0, dp(4))
+            setOnClickListener { askReina() }
+        }
+        home.addView(reinaLine, matchWrap())
 
         // ---- плеер ----
         val mc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -956,7 +967,68 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun refreshReina() {
+        if (prefs.reinaToken.isEmpty()) {
+            reinaLine.visibility = View.GONE
+            return
+        }
+        reinaLine.visibility = View.VISIBLE
+        val url = prefs.reinaUrl
+        val tok = prefs.reinaToken
+        net.execute {
+            val s = ReinaClient.state(url, tok)
+            main.post {
+                reinaLine.text = if (s == null) "РЕЙНА · ОФЛАЙН" else "РЕЙНА · ${s.status} · ${s.mood}".uppercase()
+                reinaLine.setTextColor(if (s == null) Ui.DIM2 else Ui.DIM)
+            }
+        }
+        // раз в 3 часа сообщаем ей, что владелец взял телефон, а дальше она решает сама
+        val now = System.currentTimeMillis()
+        if (now - prefs.reinaLastEvent > 3 * 3600_000L) {
+            prefs.reinaLastEvent = now
+            net.execute { ReinaClient.event(url, tok, "владелец взял телефон и открыл лаунчер") }
+        }
+    }
+
+    private fun askReina() {
+        val input = EditText(this).apply {
+            hint = "Написать Рейне…"
+            setHintTextColor(Ui.DIM2)
+            setTextColor(Ui.FG)
+            textSize = 15f
+        }
+        val out = Ui.text(this, "", 15f, Ui.SOFT).apply {
+            setPadding(0, dp(12), 0, 0)
+            setTextIsSelectable(true)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(8))
+            addView(input, matchWrap())
+            addView(out, matchWrap())
+        }
+        val dlg = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Рейна")
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("→", null)
+            .setNegativeButton("Закрыть", null)
+            .show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val msg = input.text.toString().trim()
+            if (msg.isEmpty()) return@setOnClickListener
+            input.setText("")
+            out.text = "…"
+            val url = prefs.reinaUrl
+            val tok = prefs.reinaToken
+            net.execute {
+                val r = try { ReinaClient.ask(url, tok, msg) } catch (e: Exception) { "Нет связи с Рейной: ${e.message}" }
+                main.post { out.text = r }
+            }
+        }
+    }
+
     private fun refreshNova() {
+        refreshReina()
         val url = prefs.novaUrl
         val path = prefs.novaStatusPath
         net.execute {
@@ -1098,6 +1170,8 @@ class MainActivity : Activity() {
         val url = field("Адрес моста Новы", prefs.novaUrl)
         val st = field("Путь статуса", prefs.novaStatusPath)
         val chat = field("Путь чата", prefs.novaChatPath)
+        val rUrl = field("Адрес моста Рейны", prefs.reinaUrl)
+        val rTok = field("Токен Рейны (API_TOKEN, пусто — скрыть)", prefs.reinaToken)
         action("Доступ к уведомлениям →") { safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         action("Блокировка двойным тапом →") { safeStart(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         action("Сделать лаунчером по умолчанию →") { safeStart(Intent(Settings.ACTION_HOME_SETTINGS)) }
@@ -1114,6 +1188,8 @@ class MainActivity : Activity() {
                 prefs.novaUrl = url.text.toString().trim()
                 prefs.novaStatusPath = st.text.toString().trim()
                 prefs.novaChatPath = chat.text.toString().trim()
+                prefs.reinaUrl = rUrl.text.toString().trim()
+                prefs.reinaToken = rTok.text.toString().trim()
                 weatherNow = null
                 weatherAt = 0
                 refreshWeather()
