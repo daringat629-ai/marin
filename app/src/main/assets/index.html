@@ -55,6 +55,13 @@ select{width:100%;padding:12px;border-radius:12px;background:#0a0a0a;color:var(-
 #rest{position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:8;display:none;align-items:center;justify-content:center;flex-direction:column}
 #restT{font-size:90px;font-weight:800;color:var(--acc)}
 .hint{color:var(--mut);font-size:13px;margin-top:8px;line-height:1.4}
+#cd{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:160px;font-weight:800;z-index:7;background:rgba(0,0,0,.6)}
+#combo{position:absolute;left:12px;top:30%;text-align:center;font-size:11px;color:var(--mut)}#combo b{display:block;font-size:26px;color:#fff}
+.quote{border-left:2px solid #fff;padding:8px 12px;margin:0 0 16px;font-size:14px;color:#ccc}
+.q{display:flex;justify-content:space-between;padding:8px 12px;border:1px solid #222;border-radius:12px;margin-bottom:6px;font-size:13px}.q.done{border-color:#fff}.q.done span:first-child{text-decoration:line-through;color:var(--mut)}
+#week{width:100%;height:110px;margin-bottom:16px}
+#sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:24px;width:80%}#sum div{border:1px solid #333;border-radius:12px;padding:10px;text-align:center;font-size:12px;color:var(--mut)}#sum b{display:block;font-size:22px;color:#fff}
+.rank{display:inline-block;border:1px solid #fff;border-radius:999px;padding:2px 10px;font-size:12px;margin-left:6px}
 </style>
 </head>
 <body>
@@ -72,6 +79,7 @@ select{width:100%;padding:12px;border-radius:12px;background:#0a0a0a;color:var(-
     <svg id="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="#1a1a1a" stroke-width="3"/><circle id="ringFg" cx="18" cy="18" r="15.5" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="97.4" stroke-dashoffset="0" transform="rotate(-90 18 18)" stroke-linecap="round"/><text id="ringTx" x="18" y="21" text-anchor="middle" fill="#fff" font-size="9" font-weight="700">100</text></svg>
     <div style="font-size:11px;color:var(--mut)">ТЕХНИКА</div>
   </div>
+  <div class="hud" id="combo">КОМБО<b id="hCombo">x1.0</b></div>
   <div class="hud" id="tip"><span id="tipTx"></span></div>
   <div class="hud" id="bottom">
     <div id="angleBar"><div id="angleFill"></div></div>
@@ -89,23 +97,29 @@ select{width:100%;padding:12px;border-radius:12px;background:#0a0a0a;color:var(-
   </div>
 </div>
 
-<div id="rest"><div style="color:var(--mut);letter-spacing:3px">ОТДЫХ</div><div id="restT">60</div><button id="bSkip" style="flex:0;padding:12px 30px;margin-top:20px">Пропустить</button></div>
+<div id="cd"></div>
+<div id="rest"><div id="sumTitle" style="font-size:22px;font-weight:800;margin-bottom:12px"></div><div id="sum"></div><div style="color:var(--mut);letter-spacing:3px">ОТДЫХ</div><div id="restT">60</div><button id="bSkip" style="flex:0;padding:12px 30px;margin-top:20px">Пропустить</button></div>
 
 <div id="overlay">
   <h1>PUSHUP<span>_</span>AI</h1>
   <div class="sub">Виртуальный тренер по отжиманиям</div>
-  <div>Уровень <b id="oLvl">1</b> · <span id="oXp">0</span> XP</div>
+  <div class="quote" id="quote"></div>
+  <div>Уровень <b id="oLvl">1</b><span class="rank" id="oRank"></span> · <span id="oXp">0</span> XP</div>
   <div id="lvlbar"><div id="lvlfill"></div></div>
   <div class="grid">
     <div class="stat"><b id="oTotal">0</b><small>всего повторений</small></div>
     <div class="stat"><b id="oBest">0</b><small>рекорд за подход</small></div>
     <div class="stat"><b id="oStreak">0</b><small>дней подряд</small></div>
-    <div class="stat"><b id="oToday">0/30</b><small>задание дня</small></div>
+    <div class="stat"><b id="oToday">0/30</b><small id="oProg">программа</small></div>
+    <div class="stat"><b id="oKcal">0</b><small>ккал сожжено</small></div>
+    <div class="stat"><b id="oCombo">0</b><small>лучшее комбо</small></div>
   </div>
+  <label>Задания дня</label><div id="quests"></div>
+  <label>Неделя</label><canvas id="week"></canvas>
   <label>Сложность</label>
   <select id="diff"><option value="easy">Лёгкая — неглубокие отжимания</option><option value="normal" selected>Нормальная — до 90°</option><option value="hard">Жёсткая — строгая техника</option></select>
   <label>Режим</label>
-  <select id="mode"><option value="goal">Цель на подход</option><option value="challenge">Испытание: максимум за 60 сек</option></select>
+  <select id="mode"><option value="goal">Цель на подход</option><option value="challenge">Испытание: максимум за 60 сек</option><option value="hardcore">Хардкор: до первой ошибки</option><option value="program">Программа дня</option></select>
   <label>Цель повторений</label>
   <select id="goal"><option>10</option><option selected>20</option><option>30</option><option>50</option></select>
   <div style="height:16px"></div>
@@ -120,11 +134,20 @@ select{width:100%;padding:12px;border-radius:12px;background:#0a0a0a;color:var(-
 <script>
 // ===== Storage (Workout Manager persistence) =====
 const Store={k:'pushupai_v1',load(){try{return JSON.parse(localStorage.getItem(this.k))||{}}catch(e){return{}}},save(d){try{localStorage.setItem(this.k,JSON.stringify(d))}catch(e){}}};
-let DB=Object.assign({xp:0,total:0,best:0,history:[],days:[],ach:[],daily:{}},Store.load());
+let DB=Object.assign({xp:0,total:0,best:0,history:[],days:[],ach:[],daily:{},bestCombo:0,hardBest:0,perfectSets:0,quests:{},start:null,early:0,night:0},Store.load());
+if(!DB.start){DB.start=new Date().toISOString().slice(0,10)}
+const RANKS=[[1,'Новичок'],[3,'Боец'],[5,'Атлет'],[8,'Машина'],[12,'Зверь'],[16,'Титан'],[20,'Легенда']];
+const rank=l=>RANKS.filter(r=>l>=r[0]).pop()[1];
+const QUOTES=['Каждое повторение — голос за того, кем ты станешь.','Не жди мотивации. Начни — и она догонит.','Сегодня больно. Завтра — сильнее.','Дисциплина — это помнить, чего ты хочешь.','Один подход лучше, чем ноль.','Тело слушает того, кто не сдаётся.','Рекорды бьют те, кто приходит каждый день.','Сложно — значит работает.','Ты не обязан быть лучшим. Ты обязан быть лучше вчерашнего.','Слабость уходит с каждым повтором.','Никто не придёт и не сделает это за тебя.','Маленькие шаги. Каждый день. Без пропусков.','Пот сегодня — уверенность завтра.','Стань тем, кого ты уважаешь.'];
+const dayIdx=()=>Math.floor(Date.now()/864e5);
+const progDay=()=>Math.min(30,Math.floor((new Date(today())-new Date(DB.start))/864e5)+1);
+const progTarget=()=>10+progDay()*2;
+const QPOOL=[['reps20','Сделай 20 повторений',s=>s.reps>=20,30],['combo5','Комбо x5',s=>s.maxCombo>=5,30],['form90','Средняя техника 90+',s=>s.form>=90&&s.reps>=5,40],['nobad','Подход без брака (10+)',s=>s.bad===0&&s.reps>=10,40],['reps40','40 за день',s=>s.dayReps>=40,50],['two','Два подхода за день',s=>s.sets>=2,25],['chal','Испытание: 25+ за минуту',s=>s.mode==='challenge'&&s.reps>=25,50]];
+function todayQuests(){const d=dayIdx(),out=[];let i=d*7;while(out.length<3){const q=QPOOL[i%QPOOL.length];if(!out.includes(q))out.push(q);i+=3}return out}
 
 // ===== XP & Achievement System =====
 const XP={lvlFor:x=>Math.floor(Math.sqrt(x/50))+1,need:l=>50*l*l,
- achList:[['first','Первое повторение',d=>d.total>=1],['ten','10 за подход',d=>d.best>=10],['twenty5','25 за подход',d=>d.best>=25],['fifty','50 за подход',d=>d.best>=50],['h100','100 всего',d=>d.total>=100],['h1000','1000 всего',d=>d.total>=1000],['str3','3 дня подряд',d=>streak()>=3],['str7','7 дней подряд',d=>streak()>=7],['lvl5','Уровень 5',d=>XP.lvlFor(d.xp)>=5]],
+ achList:[['first','Первое повторение',d=>d.total>=1],['ten','10 за подход',d=>d.best>=10],['twenty5','25 за подход',d=>d.best>=25],['fifty','50 за подход',d=>d.best>=50],['h100','100 всего',d=>d.total>=100],['h1000','1000 всего',d=>d.total>=1000],['str3','3 дня подряд',d=>streak()>=3],['str7','7 дней подряд',d=>streak()>=7],['lvl5','Уровень 5',d=>XP.lvlFor(d.xp)>=5],['combo10','Комбо x10',d=>d.bestCombo>=10],['perfect','Идеальный подход',d=>d.perfectSets>=1],['hard20','Хардкор 20',d=>d.hardBest>=20],['early','Ранняя пташка',d=>d.early>=1],['night','Ночной зверь',d=>d.night>=1],['prog30','Программа 30 дней',d=>progDay()>=30&&(d.daily[today()]||0)>=progTarget()],['lvl10','Уровень 10',d=>XP.lvlFor(d.xp)>=10]],
  check(){const n=[];this.achList.forEach(([id,name,f])=>{if(!DB.ach.includes(id)&&f(DB)){DB.ach.push(id);n.push(name)}});return n}};
 const today=()=>new Date().toISOString().slice(0,10);
 function streak(){const s=new Set(DB.days);let c=0,d=new Date();if(!s.has(today()))d.setDate(d.getDate()-1);while(s.has(d.toISOString().slice(0,10))){c++;d.setDate(d.getDate()-1)}return c}
@@ -133,6 +156,7 @@ function streak(){const s=new Set(DB.days);let c=0,d=new Date();if(!s.has(today(
 let voiceOn=true,lastSpoke=0;
 function say(t,force){if(!voiceOn||!window.speechSynthesis)return;const n=Date.now();if(!force&&n-lastSpoke<1800)return;lastSpoke=n;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.1;speechSynthesis.speak(u)}
 
+let vibOn=true;const vib=p=>{try{vibOn&&navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 // ===== Camera Engine =====
 const video=document.getElementById('video'),canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
 let facing='user',stream=null,running=false;
@@ -166,7 +190,7 @@ function hipDev(S,H,A){const t=((H.x-S.x)*(A.x-S.x)+(H.y-S.y)*(A.y-S.y))/((A.x-S
 // ===== Push-up Recognition + Form Analysis Engines =====
 const DIFF={easy:{down:110,up:145,sag:.10,minDur:.5},normal:{down:90,up:155,sag:.07,minDur:.8},hard:{down:80,up:160,sag:.05,minDur:1.1}};
 let cfg=DIFF.normal;
-const R={state:'idle',minAng:180,repStart:0,faults:new Set(),reps:0,bad:0,formSum:0,lastTipT:0};
+const R={combo:0,maxCombo:0,state:'idle',minAng:180,repStart:0,faults:new Set(),reps:0,bad:0,formSum:0,lastTipT:0};
 function analyze(t){const b=t.best;if(!b.v){setPhase('не вижу руки — отодвинь камеру');return}
  const e=b.elbow,now=performance.now();
  if(!t.horizontal&&R.state==='idle'){setPhase('встань в планку');return}
@@ -185,31 +209,46 @@ function finishRep(now){const dur=(now-R.repStart)/1000;if(dur<cfg.minDur)R.faul
  const f=R.faults;let score=100;const pen={depth:40,sag:30,pike:30,line:15,sym:15,fast:20};f.forEach(k=>score-=pen[k]||0);score=Math.max(0,score);
  const ok=!f.has('depth')&&!f.has('sag')&&!f.has('pike')&&!f.has('fast')&&(cfg!==DIFF.hard||f.size===0);
  R.formSum+=score;setRing(score);
- if(ok){R.reps++;const xp=10+Math.round(score/10)+(cfg===DIFF.hard?5:0);S.xp+=xp;bumpReps();say(String(R.reps),true);tip(score>=90?'Отлично! +'+xp+' XP':'Засчитано +'+xp+' XP',true)}
- else{R.bad++;const m=f.has('depth')?'Опускайся ниже':f.has('sag')?'Выпрями спину':f.has('pike')?'Не поднимай таз':f.has('fast')?'Выполняй движение медленнее':'Держи корпус ровнее';tip(m);say(m,true)}
+ if(ok){R.reps++;if(score>=90){R.combo++;R.maxCombo=Math.max(R.maxCombo,R.combo)}else R.combo=0;const mult=1+Math.min(R.combo,10)*.1;
+ const xp=Math.round((10+Math.round(score/10)+(cfg===DIFF.hard?5:0))*mult);S.xp+=xp;vib(40);bumpReps();
+ const hype={10:'Десять! Так держать',25:'Двадцать пять! Ты машина',50:'Пятьдесят! Легенда',75:'Семьдесят пять!',100:'Сотня!'};
+ if(DB.best>0&&R.reps===DB.best+1){say('Новый рекорд!',true);tip('🏆 НОВЫЙ РЕКОРД',true)}else if(hype[R.reps])say(hype[R.reps],true);else if(R.combo>=5&&R.combo%5===0)say('Комбо '+R.combo,true);else say(String(R.reps),true);
+ if(!(DB.best>0&&R.reps===DB.best+1))tip((score>=90?'Идеально':'Засчитано')+' +'+xp+' XP'+(mult>1?' ×'+mult.toFixed(1):''),true)}
+ else{R.bad++;R.combo=0;vib([80,60,80]);if(S.mode==='hardcore'){setTimeout(()=>stopWorkout(true),900)}const m=f.has('depth')?'Опускайся ниже':f.has('sag')?'Выпрями спину':f.has('pike')?'Не поднимай таз':f.has('fast')?'Выполняй движение медленнее':'Держи корпус ровнее';tip(m);say(m,true)}
  R.state='up';R.faults=new Set();R.minAng=180;setPhase('опускайся');updHud()}
 
 // ===== Workout Manager =====
 const S={xp:0,t0:0,mode:'goal',goal:20};let timerId=null;
-function bumpReps(){if(S.mode==='goal'&&R.reps===S.goal){say('Цель выполнена! Отличная работа',true);setTimeout(()=>stopWorkout(true),1200)}}
-function updHud(){document.getElementById('reps').textContent=R.reps;document.getElementById('hXp').textContent=S.xp;document.getElementById('hBad').textContent=R.bad;
- document.getElementById('hGoal').textContent=S.mode==='goal'?`${R.reps}/${S.goal}`:'MAX';document.getElementById('hLvl').textContent=XP.lvlFor(DB.xp+S.xp)}
+function bumpReps(){if((S.mode==='goal'||S.mode==='program')&&R.reps===S.goal){say('Цель выполнена! Отличная работа',true);setTimeout(()=>stopWorkout(true),1200)}}
+function updHud(){document.getElementById('reps').textContent=R.reps;document.getElementById('hXp').textContent=S.xp;document.getElementById('hBad').textContent=R.bad;document.getElementById('hCombo').textContent='x'+(1+Math.min(R.combo,10)*.1).toFixed(1);
+ document.getElementById('hGoal').textContent=(S.mode==='goal'||S.mode==='program')?`${R.reps}/${S.goal}`:'MAX';document.getElementById('hLvl').textContent=XP.lvlFor(DB.xp+S.xp)}
 function tick(){const s=(Date.now()-S.t0)/1000;let shown=s;if(S.mode==='challenge'){shown=Math.max(0,60-s);if(shown<=0){say('Время вышло!',true);stopWorkout(true);return}}
  document.getElementById('hTime').textContent=`${Math.floor(shown/60)}:${String(Math.floor(shown%60)).padStart(2,'0')}`}
-async function startWorkout(){cfg=DIFF[document.getElementById('diff').value];S.mode=document.getElementById('mode').value;S.goal=+document.getElementById('goal').value;
- Object.assign(R,{state:'idle',reps:0,bad:0,formSum:0,faults:new Set()});S.xp=0;
+async function startWorkout(){cfg=DIFF[document.getElementById('diff').value];S.mode=document.getElementById('mode').value;S.goal=+document.getElementById('goal').value;if(S.mode==='program')S.goal=Math.max(1,progTarget()-(DB.daily[today()]||0));
+ Object.assign(R,{combo:0,maxCombo:0,state:'idle',reps:0,bad:0,formSum:0,faults:new Set()});S.xp=0;
  document.getElementById('overlay').style.display='none';document.getElementById('loading').style.display='flex';
  try{await startCamera();if(!pose)await initPose()}catch(e){document.getElementById('loading').innerHTML='<div style="padding:20px;text-align:center">Не удалось запустить камеру или модель.<br><small>'+e.message+'</small><br><br><button onclick="location.reload()">Назад</button></div>';return}
- document.getElementById('loading').style.display='none';S.t0=Date.now();timerId=setInterval(tick,250);running=true;updHud();say('Встань в планку',true);loop()}
+ document.getElementById('loading').style.display='none';running=true;updHud();loop();
+ const cd=document.getElementById('cd');cd.style.display='flex';for(const n of [3,2,1]){cd.textContent=n;say(String(n),true);vib(30);await new Promise(r=>setTimeout(r,1000))}
+ cd.textContent='GO';say('Поехали',true);setTimeout(()=>cd.style.display='none',600);S.t0=Date.now();timerId=setInterval(tick,250)}
 async function loop(){if(!running)return;if(video.readyState>=2){if(canvas.width!==video.videoWidth){canvas.width=video.videoWidth;canvas.height=video.videoHeight}await pose.send({image:video})}requestAnimationFrame(loop)}
-function stopWorkout(showRest){if(!running)return;running=false;clearInterval(timerId);
+function stopWorkout(showRest){if(!running)return;running=false;clearInterval(timerId);const wasStarted=!!S.t0;S.t0=0;let summary=null;
  if(R.reps>0||R.bad>0){DB.xp+=S.xp;DB.total+=R.reps;DB.best=Math.max(DB.best,R.reps);if(!DB.days.includes(today()))DB.days.push(today());
   DB.daily[today()]=(DB.daily[today()]||0)+R.reps;
   DB.history.unshift({d:new Date().toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),r:R.reps,b:R.bad,f:R.reps+R.bad?Math.round(R.formSum/(R.reps+R.bad)):0,xp:S.xp});DB.history=DB.history.slice(0,30);
+  const form=R.reps+R.bad?Math.round(R.formSum/(R.reps+R.bad)):0,h=new Date().getHours();
+  DB.bestCombo=Math.max(DB.bestCombo,R.maxCombo);if(R.bad===0&&R.reps>=10)DB.perfectSets++;if(S.mode==='hardcore')DB.hardBest=Math.max(DB.hardBest,R.reps);if(h<8)DB.early++;if(h>=22)DB.night++;
+  const sets=DB.history.filter(x=>x.day===today()).length+1;DB.history[0].day=today();
+  const st={reps:R.reps,bad:R.bad,form,maxCombo:R.maxCombo,dayReps:DB.daily[today()],sets,mode:S.mode};DB.quests[today()]=DB.quests[today()]||[];let qxp=0;
+  todayQuests().forEach(([id,,f,xp])=>{if(!DB.quests[today()].includes(id)&&f(st)){DB.quests[today()].push(id);qxp+=xp}});DB.xp+=qxp;
+  const prevBest=DB.history.slice(1).reduce((m,x)=>Math.max(m,x.r),0);
+  summary={title:R.reps>prevBest&&prevBest>0?'НОВЫЙ РЕКОРД':R.reps>=S.goal?'ЦЕЛЬ ВЫПОЛНЕНА':'ПОДХОД ЗАВЕРШЁН',cells:[['повторений',R.reps],['техника',form],['XP',S.xp+qxp],['ккал',(R.reps*.36).toFixed(1)],['комбо',R.maxCombo],['брак',R.bad]]};
+  if(qxp)setTimeout(()=>say('Задание выполнено',true),400);
   const n=XP.check();Store.save(DB);if(n.length)setTimeout(()=>say('Новое достижение: '+n[0],true),800)}
  if(stream)stream.getTracks().forEach(t=>t.stop());renderMenu();document.getElementById('overlay').style.display='flex';
- if(showRest&&R.reps>0)rest(60)}
-function rest(sec){const el=document.getElementById('rest'),t=document.getElementById('restT');el.style.display='flex';let s=sec;t.textContent=s;
+ if(showRest&&R.reps>0)rest(60,summary)}
+function rest(sec,sm){const el=document.getElementById('rest'),t=document.getElementById('restT');el.style.display='flex';
+ document.getElementById('sumTitle').textContent=sm?sm.title:'';document.getElementById('sum').innerHTML=sm?sm.cells.map(c=>`<div><b>${c[1]}</b>${c[0]}</div>`).join(''):'';let s=sec;t.textContent=s;
  const id=setInterval(()=>{s--;t.textContent=s;if(s<=0){clearInterval(id);el.style.display='none';say('Отдых окончен',true)}},1000);
  document.getElementById('bSkip').onclick=()=>{clearInterval(id);el.style.display='none'}}
 
@@ -223,19 +262,27 @@ function draw(lm,t){const W=canvas.width,H=canvas.height;ctx.clearRect(0,0,W,H);
  C.forEach(([a,b])=>{if(lm[a].visibility>.5&&lm[b].visibility>.5){ctx.beginPath();ctx.moveTo(lm[a].x*W,lm[a].y*H);ctx.lineTo(lm[b].x*W,lm[b].y*H);ctx.stroke()}});
  ctx.shadowBlur=0;Object.values(L).forEach(i=>{if(lm[i].visibility>.5){ctx.fillStyle='#000';ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(lm[i].x*W,lm[i].y*H,Math.max(5,W/180),0,7);ctx.fill();ctx.stroke()}})}
 function onResults(res){const lm=res.poseLandmarks;if(!lm){draw(null);setPhase('человек не найден');return}
- const t=track(lm);draw(lm,t);analyze(t);
+ const t=track(lm);draw(lm,t);if(S.t0)analyze(t);
  const e=t.best.elbow;document.getElementById('hAng').textContent=e?Math.round(e)+'°':'—';document.getElementById('hBody').textContent=t.best.body?Math.round(t.best.body)+'°':'—';
  document.getElementById('angleFill').style.width=e?Math.min(100,Math.max(0,(180-e)/100*100))+'%':'0'}
 function renderMenu(){const l=XP.lvlFor(DB.xp),lo=XP.need(l-1),hi=XP.need(l);
  document.getElementById('oLvl').textContent=l;document.getElementById('oXp').textContent=DB.xp;document.getElementById('lvlfill').style.width=((DB.xp-lo)/(hi-lo)*100)+'%';
  document.getElementById('oTotal').textContent=DB.total;document.getElementById('oBest').textContent=DB.best;document.getElementById('oStreak').textContent=streak();
- const td=DB.daily[today()]||0;document.getElementById('oToday').textContent=Math.min(td,30)+'/30'+(td>=30?' ✓':'');
+ const td=DB.daily[today()]||0,pt=progTarget();document.getElementById('oToday').textContent=Math.min(td,pt)+'/'+pt+(td>=pt?' ✓':'');
+ document.getElementById('oProg').textContent='программа · день '+progDay()+'/30';document.getElementById('oRank').textContent=rank(l);
+ document.getElementById('quote').textContent=QUOTES[dayIdx()%QUOTES.length];document.getElementById('oKcal').textContent=Math.round(DB.total*.36);document.getElementById('oCombo').textContent=DB.bestCombo;
+ const dq=DB.quests[today()]||[];document.getElementById('quests').innerHTML=todayQuests().map(([id,n,,xp])=>`<div class="q ${dq.includes(id)?'done':''}"><span>${n}</span><span>+${xp} XP</span></div>`).join('');
+ drawWeek();
  document.getElementById('ach').innerHTML=XP.achList.map(([id,n])=>`<span class="${DB.ach.includes(id)?'on':''}">${DB.ach.includes(id)?'🏆 ':''}${n}</span>`).join('');
  document.getElementById('hist').innerHTML=DB.history.length?DB.history.map(h=>`<div><span>${h.d}</span><span>${h.r} ✓ · ${h.b} ✗ · техника ${h.f} · +${h.xp} XP</span></div>`).join(''):'Пока пусто'}
 document.getElementById('bStart').onclick=startWorkout;
 document.getElementById('bStop').onclick=()=>stopWorkout(true);
 document.getElementById('bFlip').onclick=async()=>{facing=facing==='user'?'environment':'user';try{await startCamera()}catch(e){}};
 document.getElementById('bVoice').onclick=e=>{voiceOn=!voiceOn;e.target.textContent=voiceOn?'🔊 Голос':'🔇 Голос'};
+function drawWeek(){const c=document.getElementById('week'),dpr=devicePixelRatio||1;c.width=c.clientWidth*dpr;c.height=110*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);
+ const W=c.clientWidth,days=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d)}
+ const vals=days.map(d=>DB.daily[d.toISOString().slice(0,10)]||0),mx=Math.max(10,...vals),bw=W/7;g.font='10px monospace';g.textAlign='center';
+ days.forEach((d,i)=>{const h=vals[i]/mx*70;g.fillStyle=i===6?'#fff':'#555';g.fillRect(i*bw+bw*.25,80-h,bw*.5,Math.max(h,1));g.fillStyle='#777';g.fillText(['вс','пн','вт','ср','чт','пт','сб'][d.getDay()],i*bw+bw/2,98);if(vals[i]){g.fillStyle='#fff';g.fillText(vals[i],i*bw+bw/2,76-h)}})}
 renderMenu();
 </script>
 </body>
