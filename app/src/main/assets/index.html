@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PUSHUP AI</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
+<style>
+:root{--bg:#000;--card:rgba(0,0,0,.72);--acc:#fff;--ok:#fff;--bad:#fff;--warn:#bbb;--tx:#fff;--mut:#777}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:"JetBrains Mono",ui-monospace,monospace,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;height:100dvh}
+#stage{position:fixed;inset:0;background:#000}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+video{opacity:.5;filter:grayscale(1) contrast(1.1)}
+.mirror{transform:scaleX(-1)}
+.hud{position:absolute;pointer-events:none}
+#top{top:env(safe-area-inset-top,0);left:0;right:0;display:flex;justify-content:space-between;padding:12px;gap:8px}
+.chip{background:var(--card);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px 12px;backdrop-filter:blur(8px);font-size:13px}
+.chip b{display:block;font-size:18px;color:var(--acc)}
+#counter{top:18%;left:0;right:0;text-align:center}
+#reps{font-size:120px;font-weight:800;line-height:1;color:var(--tx);text-shadow:0 0 30px rgba(255,255,255,.25)}
+#phase{font-size:14px;letter-spacing:3px;color:var(--mut);text-transform:uppercase}
+#formScore{position:absolute;right:12px;top:30%;width:74px;text-align:center}
+#ring{width:74px;height:74px}
+#tip{left:12px;right:12px;bottom:150px;text-align:center}
+#tip span{display:inline-block;background:#fff;border:1px solid #fff;color:#000;padding:10px 18px;border-radius:999px;font-weight:700;font-size:18px;opacity:0;transition:.25s}
+#tip span.show{opacity:1}
+#tip span.good{background:#000;border-color:#fff;color:#fff}
+#bottom{left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0));pointer-events:auto;background:linear-gradient(transparent,rgba(0,0,0,.85))}
+#bars{display:flex;gap:8px;margin-bottom:10px}
+#bars .chip{flex:1;text-align:center}
+#angleBar{height:6px;background:#1a1a1a;border-radius:3px;overflow:hidden;margin-bottom:10px}
+#angleFill{height:100%;width:0;background:#fff;transition:width .1s}
+.btns{display:flex;gap:8px}
+button{flex:1;border:0;border-radius:14px;padding:14px;font-weight:700;font-size:15px;background:#0a0a0a;color:var(--tx);border:1px solid #2a2a2a}
+button.main{background:#fff;color:#000;border:0}
+#overlay{position:fixed;inset:0;background:var(--bg);z-index:10;display:flex;flex-direction:column;padding:24px;overflow:auto}
+#overlay h1{font-size:34px;letter-spacing:2px;margin-top:20px}
+#overlay h1 span{color:var(--acc)}
+.sub{color:var(--mut);margin:6px 0 20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.stat{background:#0a0a0a;border:1px solid #222;border-radius:16px;padding:14px}
+.stat b{font-size:24px;color:var(--acc);display:block}
+.stat small{color:var(--mut)}
+#lvlbar{height:8px;background:#1a1a1a;border-radius:4px;overflow:hidden;margin:6px 0 16px}
+#lvlfill{height:100%;background:var(--acc)}
+label{display:block;color:var(--mut);font-size:13px;margin:10px 0 4px}
+select{width:100%;padding:12px;border-radius:12px;background:#0a0a0a;color:var(--tx);border:1px solid #222;font-size:15px}
+.ach{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px}
+.ach span{font-size:12px;padding:6px 10px;border-radius:999px;background:#0a0a0a;border:1px solid #222;color:var(--mut)}
+.ach span.on{border-color:var(--ok);color:var(--ok)}
+#hist{font-size:13px;color:var(--mut);margin-bottom:16px}
+#hist div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #0a0a0a}
+#loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(0,0,0,.7);z-index:5}
+#rest{position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:8;display:none;align-items:center;justify-content:center;flex-direction:column}
+#restT{font-size:90px;font-weight:800;color:var(--acc)}
+.hint{color:var(--mut);font-size:13px;margin-top:8px;line-height:1.4}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="video" playsinline muted></video>
+  <canvas id="canvas"></canvas>
+  <div id="loading"><div style="font-size:18px">Загрузка AI-модели…</div><div class="hint">Видео обрабатывается на устройстве</div></div>
+  <div class="hud" id="top">
+    <div class="chip">УРОВЕНЬ<b id="hLvl">1</b></div>
+    <div class="chip">XP СЕССИИ<b id="hXp">0</b></div>
+    <div class="chip">ЦЕЛЬ<b id="hGoal">0/20</b></div>
+  </div>
+  <div class="hud" id="counter"><div id="reps">0</div><div id="phase">встань в планку</div></div>
+  <div class="hud" id="formScore">
+    <svg id="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="#1a1a1a" stroke-width="3"/><circle id="ringFg" cx="18" cy="18" r="15.5" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="97.4" stroke-dashoffset="0" transform="rotate(-90 18 18)" stroke-linecap="round"/><text id="ringTx" x="18" y="21" text-anchor="middle" fill="#fff" font-size="9" font-weight="700">100</text></svg>
+    <div style="font-size:11px;color:var(--mut)">ТЕХНИКА</div>
+  </div>
+  <div class="hud" id="tip"><span id="tipTx"></span></div>
+  <div class="hud" id="bottom">
+    <div id="angleBar"><div id="angleFill"></div></div>
+    <div id="bars">
+      <div class="chip">ЛОКОТЬ<b id="hAng">—</b></div>
+      <div class="chip">КОРПУС<b id="hBody">—</b></div>
+      <div class="chip">ВРЕМЯ<b id="hTime">0:00</b></div>
+      <div class="chip">БРАК<b id="hBad">0</b></div>
+    </div>
+    <div class="btns">
+      <button id="bFlip">🔄 Камера</button>
+      <button id="bVoice">🔊 Голос</button>
+      <button id="bStop" class="main">Завершить</button>
+    </div>
+  </div>
+</div>
+
+<div id="rest"><div style="color:var(--mut);letter-spacing:3px">ОТДЫХ</div><div id="restT">60</div><button id="bSkip" style="flex:0;padding:12px 30px;margin-top:20px">Пропустить</button></div>
+
+<div id="overlay">
+  <h1>PUSHUP<span>_</span>AI</h1>
+  <div class="sub">Виртуальный тренер по отжиманиям</div>
+  <div>Уровень <b id="oLvl">1</b> · <span id="oXp">0</span> XP</div>
+  <div id="lvlbar"><div id="lvlfill"></div></div>
+  <div class="grid">
+    <div class="stat"><b id="oTotal">0</b><small>всего повторений</small></div>
+    <div class="stat"><b id="oBest">0</b><small>рекорд за подход</small></div>
+    <div class="stat"><b id="oStreak">0</b><small>дней подряд</small></div>
+    <div class="stat"><b id="oToday">0/30</b><small>задание дня</small></div>
+  </div>
+  <label>Сложность</label>
+  <select id="diff"><option value="easy">Лёгкая — неглубокие отжимания</option><option value="normal" selected>Нормальная — до 90°</option><option value="hard">Жёсткая — строгая техника</option></select>
+  <label>Режим</label>
+  <select id="mode"><option value="goal">Цель на подход</option><option value="challenge">Испытание: максимум за 60 сек</option></select>
+  <label>Цель повторений</label>
+  <select id="goal"><option>10</option><option selected>20</option><option>30</option><option>50</option></select>
+  <div style="height:16px"></div>
+  <button class="main" id="bStart">▶ Начать тренировку</button>
+  <div class="hint">Положи телефон на пол боком к себе, ~2 м, чтобы в кадре было всё тело: от рук до ступней.</div>
+  <label style="margin-top:20px">Достижения</label>
+  <div class="ach" id="ach"></div>
+  <label>История</label>
+  <div id="hist"></div>
+</div>
+
+<script>
+// ===== Storage (Workout Manager persistence) =====
+const Store={k:'pushupai_v1',load(){try{return JSON.parse(localStorage.getItem(this.k))||{}}catch(e){return{}}},save(d){try{localStorage.setItem(this.k,JSON.stringify(d))}catch(e){}}};
+let DB=Object.assign({xp:0,total:0,best:0,history:[],days:[],ach:[],daily:{}},Store.load());
+
+// ===== XP & Achievement System =====
+const XP={lvlFor:x=>Math.floor(Math.sqrt(x/50))+1,need:l=>50*l*l,
+ achList:[['first','Первое повторение',d=>d.total>=1],['ten','10 за подход',d=>d.best>=10],['twenty5','25 за подход',d=>d.best>=25],['fifty','50 за подход',d=>d.best>=50],['h100','100 всего',d=>d.total>=100],['h1000','1000 всего',d=>d.total>=1000],['str3','3 дня подряд',d=>streak()>=3],['str7','7 дней подряд',d=>streak()>=7],['lvl5','Уровень 5',d=>XP.lvlFor(d.xp)>=5]],
+ check(){const n=[];this.achList.forEach(([id,name,f])=>{if(!DB.ach.includes(id)&&f(DB)){DB.ach.push(id);n.push(name)}});return n}};
+const today=()=>new Date().toISOString().slice(0,10);
+function streak(){const s=new Set(DB.days);let c=0,d=new Date();if(!s.has(today()))d.setDate(d.getDate()-1);while(s.has(d.toISOString().slice(0,10))){c++;d.setDate(d.getDate()-1)}return c}
+
+// ===== Voice coach =====
+let voiceOn=true,lastSpoke=0;
+function say(t,force){if(!voiceOn||!window.speechSynthesis)return;const n=Date.now();if(!force&&n-lastSpoke<1800)return;lastSpoke=n;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1.1;speechSynthesis.speak(u)}
+
+// ===== Camera Engine =====
+const video=document.getElementById('video'),canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+let facing='user',stream=null,running=false;
+async function startCamera(){if(stream)stream.getTracks().forEach(t=>t.stop());
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false});
+ video.srcObject=stream;await video.play();const m=facing==='user';video.classList.toggle('mirror',m);canvas.classList.toggle('mirror',m)}
+
+// ===== Pose Detection Engine (MediaPipe, on-device) =====
+let pose=null;
+function initPose(){pose=new Pose({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/${f}`});
+ pose.setOptions({modelComplexity:1,smoothLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
+ pose.onResults(onResults);return pose.initialize()}
+
+// ===== Body Tracking Engine =====
+const L={ls:11,rs:12,le:13,re:14,lw:15,rw:16,lh:23,rh:24,lk:25,rk:26,la:27,ra:28};
+const ang=(a,b,c)=>{const r=Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(a.y-b.y,a.x-b.x);let d=Math.abs(r*180/Math.PI);return d>180?360-d:d};
+const vis=p=>p&&p.visibility>.5;
+function track(lm){const W=canvas.width,H=canvas.height,P=i=>({x:lm[i].x*W,y:lm[i].y*H,visibility:lm[i].visibility});
+ const side=(s,e,w,h,k,a)=>{const S=P(s),E=P(e),Wr=P(w),Hp=P(h),K=P(k),A=P(a);
+  const v=[S,E,Wr].every(vis);const end=vis(A)?A:K;const bodyV=vis(S)&&vis(Hp)&&vis(end);
+  return{v,elbow:v?ang(S,E,Wr):null,bodyV,body:bodyV?ang(S,Hp,end):null,
+   // hip deviation sign: + sag (hip below line), - pike
+   dev:bodyV?hipDev(S,Hp,end):0,score:(S.visibility+E.visibility+Wr.visibility+Hp.visibility)/4,S,Hp}};
+ const l=side(L.ls,L.le,L.lw,L.lh,L.lk,L.la),r=side(L.rs,L.re,L.rw,L.rh,L.rk,L.ra);
+ const best=l.score>=r.score?l:r;
+ const horizontal=best.bodyV&&Math.abs(best.S.y-best.Hp.y)<Math.abs(best.S.x-best.Hp.x)*1.2;
+ return{l,r,best,horizontal,sym:(l.v&&r.v)?Math.abs(l.elbow-r.elbow):0}}
+function hipDev(S,H,A){const t=((H.x-S.x)*(A.x-S.x)+(H.y-S.y)*(A.y-S.y))/((A.x-S.x)**2+(A.y-S.y)**2);
+ const py=S.y+t*(A.y-S.y);const len=Math.hypot(A.x-S.x,A.y-S.y);return (H.y-py)/len}
+
+// ===== Push-up Recognition + Form Analysis Engines =====
+const DIFF={easy:{down:110,up:145,sag:.10,minDur:.5},normal:{down:90,up:155,sag:.07,minDur:.8},hard:{down:80,up:160,sag:.05,minDur:1.1}};
+let cfg=DIFF.normal;
+const R={state:'idle',minAng:180,repStart:0,faults:new Set(),reps:0,bad:0,formSum:0,lastTipT:0};
+function analyze(t){const b=t.best;if(!b.v){setPhase('не вижу руки — отодвинь камеру');return}
+ const e=b.elbow,now=performance.now();
+ if(!t.horizontal&&R.state==='idle'){setPhase('встань в планку');return}
+ // form faults during rep
+ if(b.bodyV){if(b.dev>cfg.sag)R.faults.add('sag');else if(b.dev<-cfg.sag*1.3)R.faults.add('pike');
+  if(b.body<160-(cfg===DIFF.easy?10:0))R.faults.add('line')}
+ if(t.sym>25)R.faults.add('sym');
+ if(R.state==='idle'||R.state==='up'){if(R.state==='idle'&&e>cfg.up){R.state='up';setPhase('опускайся')}
+  if(R.state==='up'&&e<cfg.up-15){R.state='going';R.minAng=e;R.repStart=now;R.faults=new Set();setPhase('вниз')}}
+ else if(R.state==='going'){R.minAng=Math.min(R.minAng,e);if(e<=cfg.down){R.state='bottom';setPhase('жми вверх')}
+  else if(e>cfg.up){R.faults.add('depth');finishRep(now)}}
+ else if(R.state==='bottom'){R.minAng=Math.min(R.minAng,e);if(e>cfg.up)finishRep(now)}
+ // live tips
+ if(now-R.lastTipT>1500&&R.state!=='idle'){if(R.faults.has('sag'))tip('Не прогибайся — выпрями спину');else if(R.faults.has('pike'))tip('Не поднимай таз');else if(R.faults.has('line'))tip('Держи корпус ровнее')}}
+function finishRep(now){const dur=(now-R.repStart)/1000;if(dur<cfg.minDur)R.faults.add('fast');
+ const f=R.faults;let score=100;const pen={depth:40,sag:30,pike:30,line:15,sym:15,fast:20};f.forEach(k=>score-=pen[k]||0);score=Math.max(0,score);
+ const ok=!f.has('depth')&&!f.has('sag')&&!f.has('pike')&&!f.has('fast')&&(cfg!==DIFF.hard||f.size===0);
+ R.formSum+=score;setRing(score);
+ if(ok){R.reps++;const xp=10+Math.round(score/10)+(cfg===DIFF.hard?5:0);S.xp+=xp;bumpReps();say(String(R.reps),true);tip(score>=90?'Отлично! +'+xp+' XP':'Засчитано +'+xp+' XP',true)}
+ else{R.bad++;const m=f.has('depth')?'Опускайся ниже':f.has('sag')?'Выпрями спину':f.has('pike')?'Не поднимай таз':f.has('fast')?'Выполняй движение медленнее':'Держи корпус ровнее';tip(m);say(m,true)}
+ R.state='up';R.faults=new Set();R.minAng=180;setPhase('опускайся');updHud()}
+
+// ===== Workout Manager =====
+const S={xp:0,t0:0,mode:'goal',goal:20};let timerId=null;
+function bumpReps(){if(S.mode==='goal'&&R.reps===S.goal){say('Цель выполнена! Отличная работа',true);setTimeout(()=>stopWorkout(true),1200)}}
+function updHud(){document.getElementById('reps').textContent=R.reps;document.getElementById('hXp').textContent=S.xp;document.getElementById('hBad').textContent=R.bad;
+ document.getElementById('hGoal').textContent=S.mode==='goal'?`${R.reps}/${S.goal}`:'MAX';document.getElementById('hLvl').textContent=XP.lvlFor(DB.xp+S.xp)}
+function tick(){const s=(Date.now()-S.t0)/1000;let shown=s;if(S.mode==='challenge'){shown=Math.max(0,60-s);if(shown<=0){say('Время вышло!',true);stopWorkout(true);return}}
+ document.getElementById('hTime').textContent=`${Math.floor(shown/60)}:${String(Math.floor(shown%60)).padStart(2,'0')}`}
+async function startWorkout(){cfg=DIFF[document.getElementById('diff').value];S.mode=document.getElementById('mode').value;S.goal=+document.getElementById('goal').value;
+ Object.assign(R,{state:'idle',reps:0,bad:0,formSum:0,faults:new Set()});S.xp=0;
+ document.getElementById('overlay').style.display='none';document.getElementById('loading').style.display='flex';
+ try{await startCamera();if(!pose)await initPose()}catch(e){document.getElementById('loading').innerHTML='<div style="padding:20px;text-align:center">Не удалось запустить камеру или модель.<br><small>'+e.message+'</small><br><br><button onclick="location.reload()">Назад</button></div>';return}
+ document.getElementById('loading').style.display='none';S.t0=Date.now();timerId=setInterval(tick,250);running=true;updHud();say('Встань в планку',true);loop()}
+async function loop(){if(!running)return;if(video.readyState>=2){if(canvas.width!==video.videoWidth){canvas.width=video.videoWidth;canvas.height=video.videoHeight}await pose.send({image:video})}requestAnimationFrame(loop)}
+function stopWorkout(showRest){if(!running)return;running=false;clearInterval(timerId);
+ if(R.reps>0||R.bad>0){DB.xp+=S.xp;DB.total+=R.reps;DB.best=Math.max(DB.best,R.reps);if(!DB.days.includes(today()))DB.days.push(today());
+  DB.daily[today()]=(DB.daily[today()]||0)+R.reps;
+  DB.history.unshift({d:new Date().toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),r:R.reps,b:R.bad,f:R.reps+R.bad?Math.round(R.formSum/(R.reps+R.bad)):0,xp:S.xp});DB.history=DB.history.slice(0,30);
+  const n=XP.check();Store.save(DB);if(n.length)setTimeout(()=>say('Новое достижение: '+n[0],true),800)}
+ if(stream)stream.getTracks().forEach(t=>t.stop());renderMenu();document.getElementById('overlay').style.display='flex';
+ if(showRest&&R.reps>0)rest(60)}
+function rest(sec){const el=document.getElementById('rest'),t=document.getElementById('restT');el.style.display='flex';let s=sec;t.textContent=s;
+ const id=setInterval(()=>{s--;t.textContent=s;if(s<=0){clearInterval(id);el.style.display='none';say('Отдых окончен',true)}},1000);
+ document.getElementById('bSkip').onclick=()=>{clearInterval(id);el.style.display='none'}}
+
+// ===== UI Dashboard =====
+function setPhase(t){document.getElementById('phase').textContent=t}
+let tipTimer;function tip(t,good){const e=document.getElementById('tipTx');e.textContent=t;e.className='show'+(good?' good':'');R.lastTipT=performance.now();clearTimeout(tipTimer);tipTimer=setTimeout(()=>e.className='',1400)}
+function setRing(s){const c=s>=80?'#fff':s>=50?'#999':'#444';const f=document.getElementById('ringFg');f.style.stroke=c;f.setAttribute('stroke-dashoffset',97.4*(1-s/100));document.getElementById('ringTx').textContent=s}
+function draw(lm,t){const W=canvas.width,H=canvas.height;ctx.clearRect(0,0,W,H);if(!lm)return;
+ const col=R.faults.size?'#666':'#fff';const C=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+ ctx.lineWidth=Math.max(3,W/250);ctx.strokeStyle=col;ctx.shadowColor=col;ctx.shadowBlur=0;
+ C.forEach(([a,b])=>{if(lm[a].visibility>.5&&lm[b].visibility>.5){ctx.beginPath();ctx.moveTo(lm[a].x*W,lm[a].y*H);ctx.lineTo(lm[b].x*W,lm[b].y*H);ctx.stroke()}});
+ ctx.shadowBlur=0;Object.values(L).forEach(i=>{if(lm[i].visibility>.5){ctx.fillStyle='#000';ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(lm[i].x*W,lm[i].y*H,Math.max(5,W/180),0,7);ctx.fill();ctx.stroke()}})}
+function onResults(res){const lm=res.poseLandmarks;if(!lm){draw(null);setPhase('человек не найден');return}
+ const t=track(lm);draw(lm,t);analyze(t);
+ const e=t.best.elbow;document.getElementById('hAng').textContent=e?Math.round(e)+'°':'—';document.getElementById('hBody').textContent=t.best.body?Math.round(t.best.body)+'°':'—';
+ document.getElementById('angleFill').style.width=e?Math.min(100,Math.max(0,(180-e)/100*100))+'%':'0'}
+function renderMenu(){const l=XP.lvlFor(DB.xp),lo=XP.need(l-1),hi=XP.need(l);
+ document.getElementById('oLvl').textContent=l;document.getElementById('oXp').textContent=DB.xp;document.getElementById('lvlfill').style.width=((DB.xp-lo)/(hi-lo)*100)+'%';
+ document.getElementById('oTotal').textContent=DB.total;document.getElementById('oBest').textContent=DB.best;document.getElementById('oStreak').textContent=streak();
+ const td=DB.daily[today()]||0;document.getElementById('oToday').textContent=Math.min(td,30)+'/30'+(td>=30?' ✓':'');
+ document.getElementById('ach').innerHTML=XP.achList.map(([id,n])=>`<span class="${DB.ach.includes(id)?'on':''}">${DB.ach.includes(id)?'🏆 ':''}${n}</span>`).join('');
+ document.getElementById('hist').innerHTML=DB.history.length?DB.history.map(h=>`<div><span>${h.d}</span><span>${h.r} ✓ · ${h.b} ✗ · техника ${h.f} · +${h.xp} XP</span></div>`).join(''):'Пока пусто'}
+document.getElementById('bStart').onclick=startWorkout;
+document.getElementById('bStop').onclick=()=>stopWorkout(true);
+document.getElementById('bFlip').onclick=async()=>{facing=facing==='user'?'environment':'user';try{await startCamera()}catch(e){}};
+document.getElementById('bVoice').onclick=e=>{voiceOn=!voiceOn;e.target.textContent=voiceOn?'🔊 Голос':'🔇 Голос'};
+renderMenu();
+</script>
+</body>
+</html>
