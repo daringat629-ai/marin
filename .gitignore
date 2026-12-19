@@ -1,0 +1,11 @@
+node_modules
+.next
+.env
+uploads
+*.tsbuildinfo
+next-env.d.ts
+backups
+apk/node_modules
+apk/android
+apk/capacitor.config.json
+apk/www/config.js

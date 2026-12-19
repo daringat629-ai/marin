@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Freelance Hub</title><script src="config.js"></script>
+<style>
+:root{--bg:#f3f5f4;--fg:#0d1210;--mute:#6b7470;--soft:#e7f8ee;--acc:#0f7a3d}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0d0c;--fg:#f2f5f3;--mute:#8b948f;--soft:#12261b;--acc:#22c55e}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif}
+.logo{position:absolute;top:calc(env(safe-area-inset-top) + 20px);display:flex;gap:8px;align-items:center;font-weight:700;font-size:17px}
+.ring{position:relative;width:96px;height:96px}.ring:before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--soft);animation:p 1.6s ease-out infinite}
+.ring div{position:relative;width:96px;height:96px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--acc)}
+@keyframes p{to{transform:scale(1.6);opacity:0}}@keyframes r{from{opacity:0;transform:translateY(10px)}to{opacity:1}}
+main{animation:r .4s both;display:flex;flex-direction:column;align-items:center}
+h1{font-size:21px;margin:24px 0 8px}p{color:var(--mute);max-width:320px;margin:0;line-height:1.45}small{color:var(--mute);margin-top:8px;font-size:12px}
+button{margin-top:24px;border:0;border-radius:12px;padding:13px 22px;font:600 15px Inter,system-ui;color:#fff;background:linear-gradient(180deg,#0f7a3d,#0b6531)}button:active{transform:scale(.97)}button:disabled{opacity:.5}
+</style></head><body>
+<div class="logo"><svg width="34" height="24" viewBox="0 0 48 32"><path d="M8 2h14l-1.6 6H14l-1 4h7l-1.6 6H11.4L8.5 30H1.5z" fill="currentColor"/><path d="M27 2h7l-2.8 11h7L41 2h7l-7 28h-7l2.9-11h-7L27 30h-7z" fill="#22c55e"/></svg>Freelance Hub</div>
+<main>
+  <div class="ring"><div><svg id="ic" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></svg></div></div>
+  <h1 id="t"></h1><p id="d"></p><small>Подключимся автоматически, как только связь появится.</small>
+  <button id="b">Повторить</button>
+</main>
+<script>
+const WIFI='<path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0" opacity=".35"/><path d="M12 19h.01M3 3l18 18"/>';
+const SRV='<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M3 3l18 18"/>';
+function show(){const off=!navigator.onLine;ic.innerHTML=off?WIFI:SRV;
+ t.textContent=off?"Нет подключения к интернету":"Сервер недоступен";
+ d.textContent=off?"Каталог заказов, сообщения и профиль недоступны. Проверьте мобильный интернет или Wi-Fi.":"Каталог временно недоступен — идут технические работы или сбой связи с сервером.";}
+async function check(){
+ show(); if(!navigator.onLine||!window.FH_URL) return false;
+ try{const r=await fetch(FH_URL+"/api/health",{cache:"no-store",signal:AbortSignal.timeout(5000)});
+  if(r.ok){location.replace(FH_URL);return true}}catch(e){}
+ return false;}
+b.onclick=async()=>{b.disabled=true;b.textContent="Проверяем…";await check();b.disabled=false;b.textContent="Повторить"};
+addEventListener("online",check);addEventListener("offline",show);
+check();setInterval(check,5000);
+</script></body></html>

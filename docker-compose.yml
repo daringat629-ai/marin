@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build: .
+    env_file: .env
+    command: sh -c "npx prisma migrate deploy && npx tsx prisma/seed.ts"
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  web:
+    ports: ["127.0.0.1:3000:3000"]  # для cloudflared/проверки с самой машины
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes: [uploads:/data/uploads]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    expose: ["3000"]
+
+  # Регистрирует webhook и команды бота (BOT_MODE=webhook) — сами апдейты обрабатывает web по /api/bot
+  bot:
+    build: .
+    env_file: .env
+    command: npx tsx bot/index.ts
+    depends_on: [web]
+    restart: on-failure
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    command: npx tsx worker/index.ts
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    env_file: .env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web]
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:

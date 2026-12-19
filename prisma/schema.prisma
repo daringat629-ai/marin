@@ -1,0 +1,335 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  OPEN
+  IN_REVIEW
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ProjectStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum AdminRole {
+  NONE
+  MODERATOR
+  ADMIN
+  SUPERADMIN
+}
+
+enum ComplaintTarget {
+  ORDER
+  REVIEW
+  USER
+  MESSAGE
+}
+
+enum ComplaintStatus {
+  OPEN
+  RESOLVED
+  REJECTED
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model User {
+  id             String    @id @default(cuid())
+  telegramId     BigInt    @unique
+  username       String?
+  firstName      String
+  lastName       String?
+  avatarUrl      String?
+  bio            String?   @db.VarChar(2000)
+  specialization String?   @db.VarChar(120)
+  skills         String[]
+  language       String    @default("ru")
+  adminRole      AdminRole @default(NONE)
+  isBlocked      Boolean   @default(false)
+  blockedReason  String?
+  // кэш рейтинга — пересчитывается ТОЛЬКО сервером (src/server/reviews.ts)
+  ratingAvg      Float     @default(0)
+  ratingCount    Int       @default(0)
+  completedCount Int       @default(0)
+  // задел под монетизацию
+  premiumUntil   DateTime?
+  promotedUntil  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  notificationSettings NotificationSettings?
+  portfolio            PortfolioItem[]
+  orders               Order[]          @relation("OrderAuthor")
+  offers               Offer[]
+  clientProjects       Project[]        @relation("ProjectClient")
+  freelancerProjects   Project[]        @relation("ProjectFreelancer")
+  reviewsGiven         Review[]         @relation("ReviewAuthor")
+  reviewsReceived      Review[]         @relation("ReviewTarget")
+  favorites            Favorite[]
+  complaints           Complaint[]
+  sentMessages         Message[]
+  participations       ConversationParticipant[]
+  notifications        Notification[]
+  adminLogs            AdminLog[]
+  interests            CategoryInterest[]
+}
+
+model NotificationSettings {
+  userId         String  @id
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  newOrders      Boolean @default(true)
+  newOffers      Boolean @default(true)
+  offerAccepted  Boolean @default(true)
+  newMessages    Boolean @default(true)
+  orderCompleted Boolean @default(true)
+  newReviews     Boolean @default(true)
+  ratingChanged  Boolean @default(false)
+}
+
+model PortfolioItem {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String   @db.VarChar(120)
+  description String?  @db.VarChar(1000)
+  url         String?
+  imageFileId String?
+  createdAt   DateTime @default(now())
+}
+
+model Category {
+  id        String             @id @default(cuid())
+  slug      String             @unique
+  nameRu    String
+  nameKy    String
+  nameEn    String
+  isActive  Boolean            @default(true)
+  orders    Order[]
+  interests CategoryInterest[]
+}
+
+model CategoryInterest {
+  userId     String
+  categoryId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([userId, categoryId])
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  title         String      @db.VarChar(140)
+  description   String      @db.VarChar(5000)
+  categoryId    String
+  category      Category    @relation(fields: [categoryId], references: [id])
+  budget        Int?
+  currency      String      @default("KGS")
+  deadline      DateTime?
+  skills        String[]
+  authorId      String
+  author        User        @relation("OrderAuthor", fields: [authorId], references: [id])
+  status        OrderStatus @default(OPEN)
+  isHidden      Boolean     @default(false)
+  promotedUntil DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  offers     Offer[]
+  project    Project?
+  favorites  Favorite[]
+
+  @@index([status, createdAt])
+  @@index([categoryId])
+}
+
+model Offer {
+  id           String      @id @default(cuid())
+  orderId      String
+  order        Order       @relation(fields: [orderId], references: [id])
+  freelancerId String
+  freelancer   User        @relation(fields: [freelancerId], references: [id])
+  price        Int
+  days         Int
+  message      String      @db.VarChar(3000)
+  status       OfferStatus @default(PENDING)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  history      OfferEvent[]
+
+  @@unique([orderId, freelancerId])
+}
+
+model OfferEvent {
+  id        String      @id @default(cuid())
+  offerId   String
+  offer     Offer       @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  status    OfferStatus
+  price     Int
+  days      Int
+  createdAt DateTime    @default(now())
+}
+
+model Project {
+  id           String        @id @default(cuid())
+  orderId      String        @unique
+  order        Order         @relation(fields: [orderId], references: [id])
+  clientId     String
+  client       User          @relation("ProjectClient", fields: [clientId], references: [id])
+  freelancerId String
+  freelancer   User          @relation("ProjectFreelancer", fields: [freelancerId], references: [id])
+  offerId      String        @unique
+  price        Int
+  status       ProjectStatus @default(ACTIVE)
+  completedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  reviews      Review[]
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id])
+  authorId  String
+  author    User     @relation("ReviewAuthor", fields: [authorId], references: [id])
+  targetId  String
+  target    User     @relation("ReviewTarget", fields: [targetId], references: [id])
+  rating    Int
+  text      String   @db.VarChar(2000)
+  reply     String?  @db.VarChar(2000)
+  repliedAt DateTime?
+  isHidden  Boolean  @default(false) // скрыт модератором, но хранится в истории
+  hiddenReason String?
+  createdAt DateTime @default(now())
+
+  // один отзыв от одного участника по одному проекту
+  @@unique([projectId, authorId])
+  @@index([targetId])
+}
+
+model Favorite {
+  userId  String
+  orderId String
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@id([userId, orderId])
+}
+
+model Complaint {
+  id         String          @id @default(cuid())
+  authorId   String
+  author     User            @relation(fields: [authorId], references: [id])
+  targetType ComplaintTarget
+  targetId   String
+  reason     String          @db.VarChar(1000)
+  status     ComplaintStatus @default(OPEN)
+  resolution String?
+  createdAt  DateTime        @default(now())
+
+  @@unique([authorId, targetType, targetId])
+}
+
+model Conversation {
+  id           String                    @id @default(cuid())
+  pairKey      String                    @unique // "minUserId:maxUserId"
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+  participants ConversationParticipant[]
+  messages     Message[]
+}
+
+model ConversationParticipant {
+  conversationId String
+  userId         String
+  lastReadAt     DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id])
+  text           String?      @db.VarChar(4000)
+  fileId         String?
+  file           StoredFile?  @relation(fields: [fileId], references: [id])
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model StoredFile {
+  id        String    @id @default(cuid())
+  ownerId   String
+  name      String
+  mime      String
+  size      Int
+  path      String
+  createdAt DateTime  @default(now())
+  messages  Message[]
+}
+
+model Notification {
+  id         String             @id @default(cuid())
+  userId     String
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       String
+  payload    Json
+  dedupeKey  String             @unique
+  status     NotificationStatus @default(PENDING)
+  attempts   Int                @default(0)
+  nextTryAt  DateTime           @default(now())
+  lastError  String?
+  createdAt  DateTime           @default(now())
+  sentAt     DateTime?
+
+  @@index([status, nextTryAt])
+}
+
+model AdminLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  admin      User     @relation(fields: [adminId], references: [id])
+  action     String
+  targetType String
+  targetId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+}
+
+/// Вход в APK через бота: приложение создаёт код, пользователь подтверждает его в боте
+model LoginCode {
+  code       String    @id
+  secretHash String
+  userId     String?
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  usedAt     DateTime?
+}

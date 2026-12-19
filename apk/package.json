@@ -1,0 +1,13 @@
+{
+  "name": "freelance-hub-apk",
+  "private": true,
+  "scripts": { "configure": "node configure.mjs" },
+  "dependencies": {
+    "@capacitor/android": "6.2.0",
+    "@capacitor/core": "6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "6.2.0"
+  }
+}
