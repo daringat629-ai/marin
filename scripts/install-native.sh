@@ -71,6 +71,9 @@ npx prisma migrate deploy
 npx tsx prisma/seed.ts
 NEXT_TELEMETRY_DISABLED=1 npx next build >/tmp/fh-build.log 2>&1 || { tail -30 /tmp/fh-build.log; exit 1; }
 mkdir -p uploads logs
+adduser -S -D -H -s /sbin/nologin fhub 2>/dev/null || true
+chown -R fhub:nogroup "$DIR" 2>/dev/null || chown -R fhub "$DIR"
+chmod 600 "$DIR/.env"
 npm cache clean --force >/dev/null 2>&1 || true
 
 say "Сервисы (автозапуск и перезапуск при падении)"
@@ -80,6 +83,7 @@ cat > /etc/init.d/$1 <<SVC
 description="Freelance Hub: $1"
 directory="$DIR"
 command="/bin/sh"
+command_user="fhub"
 command_args="-c 'set -a; . $DIR/.env; set +a; exec $2'"
 pidfile="/run/$1.pid"
 output_log="$DIR/logs/$1.log"
