@@ -7,14 +7,16 @@ TTY=/dev/tty
 ask() { printf "%s" "$1" > $TTY; read -r REPLY < $TTY; echo "$REPLY"; }
 ask_secret() { printf "%s" "$1" > $TTY; stty -echo < $TTY; read -r REPLY < $TTY; stty echo < $TTY; echo > $TTY; echo "$REPLY"; }
 say() { printf "\n\033[1;32m==> %s\033[0m\n" "$1"; }
-[ "$(id -u)" = 0 ] || { echo "Запусти через sudo: sudo sh install-arch.sh"; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "Запусти через sudo: sudo env PATH="$PATH" sh install-arch.sh"; exit 1; }
 
 FREE=$(df -m /opt | awk 'NR==2{print $4}')
 [ "$FREE" -lt 2000 ] && { echo "Мало места: ${FREE} МБ, нужно хотя бы 2000 МБ"; exit 1; }
 
-say "Пакеты: Node.js, PostgreSQL, git"
-command -v node >/dev/null || pacman -S --noconfirm --needed nodejs npm >/dev/null
-pacman -S --noconfirm --needed postgresql git openssl curl >/dev/null
+say "Пакеты"
+command -v node >/dev/null || { echo "Node.js не найден. Запусти так: sudo env PATH=\"\$PATH\" sh /tmp/a.sh"; exit 1; }
+NODEDIR=$(dirname "$(command -v node)")
+command -v postgres >/dev/null || pacman -S --noconfirm --needed postgresql
+command -v git >/dev/null || pacman -S --noconfirm --needed git
 NV=$(node -p 'process.versions.node.split(".")[0]')
 [ "$NV" -ge 18 ] || { echo "Node.js слишком старый ($NV), нужен 18+"; exit 1; }
 [ -d /var/lib/postgres/data/base ] || su postgres -c "initdb -D /var/lib/postgres/data --locale=C.UTF-8 --encoding=UTF8 -A scram-sha-256" >/dev/null
@@ -79,6 +81,7 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=$DIR
 EnvironmentFile=$DIR/.env
+Environment=PATH=$NODEDIR:/usr/local/bin:/usr/bin:/bin
 ExecStart=$2
 Restart=always
 RestartSec=5
