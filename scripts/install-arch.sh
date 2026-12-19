@@ -15,12 +15,11 @@ FREE=$(df -m /opt | awk 'NR==2{print $4}')
 say "Пакеты"
 command -v node >/dev/null || { echo "Node.js не найден. Запусти так: sudo env PATH=\"\$PATH\" sh /tmp/a.sh"; exit 1; }
 NODEDIR=$(dirname "$(command -v node)")
-command -v postgres >/dev/null || pacman -S --noconfirm --needed postgresql
-command -v git >/dev/null || pacman -S --noconfirm --needed git
+command -v docker >/dev/null || { echo "Нужен Docker для базы. Поставь: sudo pacman -S --needed docker (если упрётся в openssl — напиши мне)"; exit 1; }
+systemctl enable --now docker >/dev/null 2>&1
+docker info >/dev/null 2>&1 || { echo "Docker не запущен: systemctl status docker"; exit 1; }
 NV=$(node -p 'process.versions.node.split(".")[0]')
 [ "$NV" -ge 18 ] || { echo "Node.js слишком старый ($NV), нужен 18+"; exit 1; }
-[ -d /var/lib/postgres/data/base ] || su postgres -c "initdb -D /var/lib/postgres/data --locale=C.UTF-8 --encoding=UTF8 -A scram-sha-256" >/dev/null
-systemctl enable --now postgresql >/dev/null 2>&1
 sleep 3
 
 say "Код проекта"
@@ -39,9 +38,10 @@ else
   echo "$TID" | grep -qE '^[0-9]+$' || { echo "ID — только цифры"; exit 1; }
   DOM=$(ask "4) Домен, если есть (Enter — пока без домена): " | sed -e 's|^https\?://||' -e 's|/.*||')
   PW=$(openssl rand -hex 16)
-  su postgres -c "psql -q -c \"DO \\\$\\\$BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='fhub') THEN CREATE ROLE fhub LOGIN; END IF; END\\\$\\\$;\""
-  su postgres -c "psql -q -c \"ALTER ROLE fhub PASSWORD '$PW';\""
-  su postgres -c "psql -tAc \"SELECT 1 FROM pg_database WHERE datname='fhub'\"" | grep -q 1 || su postgres -c "createdb -O fhub fhub"
+  docker rm -f fh-db >/dev/null 2>&1 || true
+  docker volume rm fh-pgdata >/dev/null 2>&1 || true
+  docker run -d --name fh-db --restart always -e POSTGRES_USER=fhub -e POSTGRES_PASSWORD="$PW" -e POSTGRES_DB=fhub -p 127.0.0.1:5432:5432 -v fh-pgdata:/var/lib/postgresql/data postgres:16-alpine >/dev/null
+  i=0; until docker exec fh-db pg_isready -U fhub -d fhub >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 30 ] && { echo "Postgres не стартовал: docker logs fh-db"; exit 1; }; sleep 2; done
   if [ -n "$DOM" ]; then URL="https://$DOM"; MODE=webhook; else URL="http://127.0.0.1:3000"; MODE=polling; fi
   umask 077
   cat > .env <<ENV
@@ -76,8 +76,9 @@ mk() {
 cat > /etc/systemd/system/$1.service <<SVC
 [Unit]
 Description=Freelance Hub $1
-After=network-online.target postgresql.service
+After=network-online.target docker.service
 Wants=network-online.target
+Requires=docker.service
 [Service]
 WorkingDirectory=$DIR
 EnvironmentFile=$DIR/.env
