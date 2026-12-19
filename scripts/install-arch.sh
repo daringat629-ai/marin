@@ -101,6 +101,6 @@ say "Проверка"
 i=0; until curl -fs http://127.0.0.1:3000/api/health | grep -q ok; do
   i=$((i+1)); [ $i -gt 30 ] && { echo "Сервер не ответил. Лог: journalctl -u fh-web -n 50"; exit 1; }; sleep 2
 done
-systemctl --no-pager --plain is-active fh-web fh-worker fh-bot postgresql
+systemctl --no-pager --plain is-active fh-web fh-worker fh-bot
 printf "\n\033[1;32mГотово.\033[0m Сервер: http://127.0.0.1:3000  Бот: @%s (напиши ему /start)\n" "$BOT_USERNAME"
 echo "Логи: journalctl -u fh-web -f   Обновление: запусти этот скрипт снова"
