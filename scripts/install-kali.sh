@@ -60,7 +60,7 @@ fi
 set -a; . ./.env; set +a
 
 say "Зависимости и сборка (5-10 минут)"
-npm ci --no-audit --no-fund --loglevel=error
+npm ci --include=dev --no-audit --no-fund --loglevel=error
 npx prisma generate >/dev/null
 npx prisma migrate deploy
 npx tsx prisma/seed.ts
