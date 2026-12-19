@@ -295,8 +295,10 @@ function Skeleton({ n = 3 }: { n?: number }) { return <div className="pg space-y
 function Empty({ text, action }: { text: string; action?: React.ReactNode }) { return <div className="text-center py-12 mute rise"><p>{text}</p>{action && <div className="mt-4">{action}</div>}</div>; }
 function Err({ text, retry }: { text: string; retry: () => void }) { return <div className="text-center py-12 rise"><p className="mute">{text}</p><button className="btn btn-o mt-4" onClick={retry}>Повторить</button></div>; }
 function Avatar({ u, size = 40 }: { u: any; size?: number }) {
-  return u?.avatarUrl
-    ? <img src={u.avatarUrl} alt="" width={size} height={size} className="rounded-full object-cover" style={{ width: size, height: size }} />
+  const [bad, setBad] = useState(false);
+  useEffect(() => setBad(false), [u?.avatarUrl]);
+  return u?.avatarUrl && !bad
+    ? <img src={u.avatarUrl} alt="" width={size} height={size} referrerPolicy="no-referrer" onError={() => setBad(true)} className="rounded-full object-cover shrink-0" style={{ width: size, height: size }} />
     : <div className="rounded-full flex items-center justify-center font-semibold acc shrink-0" style={{ width: size, height: size, background: "var(--acc-soft)", fontSize: size * 0.4 }}>{u?.firstName?.[0] ?? "?"}</div>;
 }
 function Badge({ s }: { s: string }) { return <span className={`chip ${s === "OPEN" || s === "ACCEPTED" || s === "ACTIVE" ? "chip-on" : ""}`}>{STATUS[s] ?? s}</span>; }
