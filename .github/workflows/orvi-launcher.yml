@@ -17,6 +17,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      tag: ${{ steps.apk.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
 
@@ -87,10 +89,50 @@ jobs:
           name: OrviLauncher-apk
           path: OrviLauncher.apk
 
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: OrviLauncher-apk
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the launcher in an emulator
+        run: |
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          image='system-images;android-34;google_apis;x86_64'
+          yes | "$sdk/sdkmanager" --install emulator platform-tools "$image" >/dev/null
+          echo no | "$sdk/avdmanager" create avd -n orvi -k "$image" -d pixel_6
+          emulator -avd orvi -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          python3 scripts/smoke/novapanel.py smoketoken1234567890 &
+          python3 scripts/smoke/run.py OrviLauncher.apk smoke-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke
+          path: smoke-out
+          if-no-files-found: ignore
+
+  release:
+    needs: [apk, smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: OrviLauncher-apk
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.apk.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.apk.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" OrviLauncher.apk --clobber
