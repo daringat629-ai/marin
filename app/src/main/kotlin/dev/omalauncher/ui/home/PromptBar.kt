@@ -141,7 +141,8 @@ internal fun PromptBar(
         val p = prompt.trim()
         if (p.isEmpty()) return
         if (nova.chosen) {
-            state.query = if (runtime.askNova(p)) "" else p
+            runtime.askNova(p)
+            state.query = ""
             focusManager.clearFocus()
             keyboard?.hide()
             return

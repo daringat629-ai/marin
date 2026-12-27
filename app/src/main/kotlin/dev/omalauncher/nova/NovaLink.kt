@@ -58,6 +58,8 @@ class NovaLink(
 
     val messages = mutableStateListOf<NovaMessage>()
 
+    var draft by mutableStateOf("")
+
     var busy by mutableStateOf(false)
         private set
     var status by mutableStateOf<NovaStatus?>(null)

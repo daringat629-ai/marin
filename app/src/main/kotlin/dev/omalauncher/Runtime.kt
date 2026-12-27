@@ -714,11 +714,9 @@ class Runtime(
         InstantActivity.startInstantly(context, SettingsActivity.intent(context, page, homePage))
     }
 
-    fun askNova(prompt: String): Boolean {
-        val asks = nova.linked && !nova.busy
-        if (asks) nova.ask(prompt)
+    fun askNova(prompt: String) {
+        if (nova.linked && !nova.busy) nova.ask(prompt) else nova.draft = prompt
         openSettings(SettingsPage.Nova)
-        return asks
     }
 
     fun openAppStore() = openSettings(SettingsPage.AppStore, widgets.activePage)

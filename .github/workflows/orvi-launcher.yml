@@ -109,9 +109,17 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           image='system-images;android-34;google_apis;x86_64'
           yes | "$sdk/sdkmanager" --install emulator platform-tools "$image" >/dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME" smoke-out
           echo no | "$sdk/avdmanager" create avd -n orvi -k "$image" -d pixel_6
-          emulator -avd orvi -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >emulator.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          emulator -avd orvi -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -partition-size 6000 >smoke-out/emulator.log 2>&1 &
+          emulator=$!
+          for _ in $(seq 150); do
+            kill -0 $emulator || { tail -30 smoke-out/emulator.log; exit 1; }
+            [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            sleep 2
+          done
+          adb devices
           python3 scripts/smoke/novapanel.py smoketoken1234567890 &
           python3 scripts/smoke/run.py OrviLauncher.apk smoke-out
       - uses: actions/upload-artifact@v7

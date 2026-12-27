@@ -157,17 +157,16 @@ private fun Message(
 
 @Composable
 private fun AskField(nova: NovaLink) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val ready = nova.linked && !nova.busy && text.isNotBlank()
+    val ready = nova.linked && !nova.busy && nova.draft.isNotBlank()
 
     fun send() {
         if (!ready) return
-        nova.ask(text)
-        text = ""
+        nova.ask(nova.draft)
+        nova.draft = ""
     }
 
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Field(text, R.string.nova_hint, { text = it }, KeyboardType.Text, ImeAction.Send, lines = 5, onDone = ::send) }
+        Box(Modifier.weight(1f)) { Field(nova.draft, R.string.nova_hint, { nova.draft = it }, KeyboardType.Text, ImeAction.Send, lines = 5, onDone = ::send) }
         BracketAction(stringResource(R.string.nova_send), if (ready) Palette.accent else Palette.muted, onClick = ::send)
     }
 }
