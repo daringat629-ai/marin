@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Orvi Launcher</string>
+    <string name="wallpaper_label">Omarchy</string>
+    <string name="wallpaper_description">Geçerli Omarchy temasının duvar kâğıdı. Sistem renkleri temayı izler.</string>
+    <string name="activity_linux">Linux</string>
+    <string name="activity_app">Uygulama</string>
+    <string name="activity_files">Dosyalar</string>
+    <string name="notification_listener">Orvi Launcher widget’ları</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Orvi Launcher</string>
+    <string name="wallpaper_label">Omarchy</string>
+    <string name="wallpaper_description">Фон поточної теми Omarchy. Системні кольори підлаштовуються під тему.</string>
+    <string name="activity_linux">Linux</string>
+    <string name="activity_app">Додаток</string>
+    <string name="activity_files">Файли</string>
+    <string name="notification_listener">Віджети Orvi Launcher</string>
+</resources>

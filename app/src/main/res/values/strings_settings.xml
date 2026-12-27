@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The settings hub (ui/SettingsScreen.kt). -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="settings_title">settings</string>
+
+    <string name="settings_style">style</string>
+    <string name="settings_style_subtitle">theme, background, home screen</string>
+    <string name="settings_pages">pages</string>
+    <plurals name="settings_pages_subtitle">
+        <item quantity="one">%1$d page · arrange, edit, remove</item>
+        <item quantity="other">%1$d pages · arrange, edit, remove</item>
+    </plurals>
+    <string name="settings_gestures">gestures</string>
+    <!-- What swiping up and down on home open: a panel's name, or nothing. -->
+    <string name="settings_gestures_subtitle">up: %1$s · down: %2$s</string>
+    <string name="settings_language">language</string>
+    <!-- Following the language the phone is set to, rather than one picked here. -->
+    <string name="settings_language_phone">phone\'s language</string>
+    <string name="settings_linux">linux</string>
+    <string name="settings_linux_installed">installed · remove</string>
+    <string name="settings_linux_stopped">installed · stopped</string>
+    <!-- %2$s is the setup stage, like "download arch linux". -->
+    <string name="settings_linux_installing_percent">installing %1$d%% · %2$s</string>
+    <string name="settings_linux_installing">installing · %1$s</string>
+    <string name="settings_linux_failed">setup stopped · retry</string>
+    <string name="settings_linux_removing">removing…</string>
+    <string name="settings_linux_not_installed">not installed · install Arch Linux for terminal apps and agents</string>
+    <string name="settings_agents">coding agents</string>
+    <string name="settings_agents_default">default: %1$s</string>
+    <string name="settings_agents_install">install Claude Code, OpenCode, …</string>
+    <string name="settings_needs_linux">needs linux</string>
+    <string name="settings_packages">packages</string>
+    <string name="settings_packages_subtitle">install Linux apps and tools with pacman and the AUR</string>
+    <!-- Shown while Orvi Launcher isn't the default home app; tapping asks Android to make it one. -->
+    <string name="settings_home_app">default home app</string>
+    <string name="settings_home_app_subtitle">make Orvi Launcher your home screen</string>
+    <string name="settings_local_network">local network</string>
+    <string name="settings_local_network_subtitle">let widgets and linux reach your printer, home assistant, …</string>
+    <string name="settings_permissions">permissions</string>
+    <string name="settings_permissions_subtitle">microphone, location, files, …</string>
+
+    <string name="permissions_note">widgets and agents can use whatever is on here. android keeps the switches: turn on asks, turn off opens android\'s settings for it</string>
+    <string name="permissions_mic_uses">the prompt bar\'s mic, Voice, widgets that listen</string>
+    <string name="permissions_location_uses">approximate · widgets like the weather, while on screen · agents with omalauncher location</string>
+    <string name="permissions_calendar_uses">your events, read only · calendar widgets · agents with omalauncher calendar</string>
+    <string name="permissions_call_log">call history</string>
+    <string name="permissions_call_log_uses">your calls, and deleting ones you swipe away · phone apps</string>
+    <string name="permissions_sms">text messages</string>
+    <string name="permissions_sms_uses">your texts, and sending the ones you write · messaging apps and widgets</string>
+    <string name="permissions_contacts">contacts</string>
+    <string name="permissions_contacts_uses">names and numbers, read only · phone apps</string>
+    <string name="permissions_phone">phone calls</string>
+    <string name="permissions_phone_uses">calls you start from a phone app</string>
+    <!-- Calls kept from notifications for android.calls (VoipCalls), listed while that's on; turning it off stops it and forgets them. -->
+    <string name="permissions_kept_calls">kept calls</string>
+    <string name="permissions_kept_calls_uses">whatsapp, messenger and, without the call log, the phone\'s calls, from their notifications · on the phone only · off forgets them</string>
+    <string name="permissions_bluetooth">bluetooth</string>
+    <string name="permissions_bluetooth_uses">your AirPods\' batteries and settings · AirPods widgets · agents with omalauncher airpods</string>
+    <string name="permissions_notifications_uses">linux while it runs, widgets that notify you</string>
+    <string name="permissions_notification_access">notification access</string>
+    <string name="permissions_notification_access_uses">notification dots, what\'s playing and do not disturb for widgets</string>
+
+    <string name="settings_android">android settings</string>
+    <string name="settings_android_subtitle">the phone\'s system settings</string>
+    <string name="settings_licenses">licenses</string>
+    <string name="settings_licenses_subtitle">open source software in Orvi Launcher</string>
+    <string name="settings_hall_of_fame">hall of fame</string>
+    <string name="hall_of_fame_empty">no posts yet</string>
+    <string name="hall_of_fame_offline">couldn\'t load the posts from X</string>
+    <string name="hall_of_fame_intro">a curated list of community home screens and cool setups. want yours here? tag %1$s on X.</string>
+
+    <string name="settings_widget_updates">widgets</string>
+    <!-- The updates box's section for a newer launcher, on Google Play (Play builds) or GitHub releases (GitHub builds). -->
+    <string name="settings_launcher_updates">launcher</string>
+    <string name="settings_launcher_update_available">a new Orvi Launcher is on Google Play</string>
+    <string name="settings_launcher_update_failed">Google Play couldn\'t update Orvi Launcher</string>
+    <string name="settings_update_all">update all</string>
+    <string name="settings_store_unreachable">couldn\'t reach the store</string>
+    <!-- %1$s lists the edited widgets with their versions. -->
+    <string name="settings_updates_held">edited, so not updated here: %1$s · updating one in the store replaces your changes</string>
+    <string name="permissions_steps">physical activity</string>
+    <string name="permissions_steps_uses">your steps today, from the step counter · step widgets · agents with omalauncher steps</string>
+    <string name="permissions_screen_agent">screen lock and agents</string>
+    <string name="permissions_screen_agent_uses">an accessibility service · double tap locks the screen · agents in linux read the screen and take screenshots, and tap and type in apps you allow · the voice bubble shows over other apps</string>
+    <string name="screen_agent_description">Lets Orvi Launcher lock the screen when you double tap home or a widget asks. Lets the coding agents in Orvi Launcher\'s Linux read what\'s on the screen and take screenshots, and tap and type in an app once you allow it, and shows Orvi Launcher\'s voice bubble over other apps during a conversation. Turning it off forgets the apps you allowed.</string>
+    <string name="backup_title">backup</string>
+    <string name="backup_subtitle">export or import home, widgets and style</string>
+    <string name="backup_export">export</string>
+    <string name="backup_left_out">not in the file: linux and everything in it, connected devices, and passwords and keys saved in widgets. uninstalling the launcher deletes them.</string>
+    <string name="backup_exporting">exporting…</string>
+    <string name="backup_exported">exported</string>
+    <string name="backup_export_failed">export failed: %1$s</string>
+    <string name="backup_import">import</string>
+    <string name="backup_reading">reading the file…</string>
+    <string name="backup_restarting">restarting…</string>
+    <string name="backup_cant_read">couldn\'t read the file: %1$s</string>
+    <string name="backup_not_an_export">this file isn\'t an omalauncher export, or it\'s damaged</string>
+    <string name="backup_newer">made by omalauncher %1$s, which is newer than this one. update this launcher first.</string>
+    <string name="backup_confirm_title">import this file?</string>
+    <string name="backup_made">exported %1$s by omalauncher %2$s</string>
+    <string name="backup_imported">imported</string>
+    <string name="backup_import_failed">the import failed. everything here is as it was.</string>
+    <string name="backup_no_picker">this phone has no file picker</string>
+    <string name="backup_export_about">saves what you tick in one file. import it in another install, such as the one from github.</string>
+    <string name="backup_contents">in the file: %1$s</string>
+    <string name="backup_part_home">home and widgets</string>
+    <string name="backup_part_home_about">pages, folders, widgets and their saved values</string>
+    <string name="backup_part_style">style</string>
+    <string name="backup_part_style_about">look, gestures, your own themes and backgrounds</string>
+    <string name="backup_part_settings">other settings</string>
+    <string name="backup_part_settings_about">language, voice, editor</string>
+    <string name="backup_import_about">replaces what\'s here with what\'s in the file. your other widgets stay. this can\'t be undone: to keep what you have, export it first. the launcher restarts, and open linux apps close.</string>
+    <string name="backup_imported_todo">if this is a new install, set these up again: permissions, omalauncher as the home app, phone folders, the live wallpaper, linux, connected devices, pinned app shortcuts, and passwords and keys in widgets if you didn\'t import them.</string>
+    <string name="backup_left_out_with_keys">not in the file: linux and everything in it, and connected devices. uninstalling the launcher deletes them.</string>
+    <string name="backup_part_keys">passwords and keys</string>
+    <string name="backup_part_keys_about">the ones saved in widgets, locked with a password you choose</string>
+    <string name="backup_replaced">these widgets are in both places. the ones in the file, with their saved values, replace yours: %1$s</string>
+    <string name="backup_password">password</string>
+    <string name="backup_password_again">repeat the password</string>
+    <string name="backup_password_new">choose a password</string>
+    <string name="backup_password_about">it locks the passwords and keys in the file. without it they can\'t be imported, and nobody can recover it.</string>
+    <string name="backup_password_import">the file holds passwords and keys. enter its password, or leave this empty to import without them.</string>
+    <string name="backup_password_wrong">wrong password</string>
+    <string name="backup_password_short">at least %1$d characters</string>
+    <string name="backup_passwords_differ">the passwords don\'t match</string>
+    <string name="backup_part_linux_apps">linux apps</string>
+    <string name="backup_part_linux_apps_about">a list of the ones you installed. settings › packages can install them again after an import.</string>
+    <string name="backup_part_none">none</string>
+    <string name="settings_packages_missing">%1$d missing. tap to install them</string>
+</resources>

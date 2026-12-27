@@ -1,0 +1,293 @@
+package dev.omalauncher.ui.store
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.omalauncher.R
+import dev.omalauncher.linux.Agent
+import dev.omalauncher.widgets.StoreMessage
+import dev.omalauncher.widgets.WidgetEngine
+import dev.omalauncher.widgets.lang.OwlKind
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import dev.omalauncher.ui.ImageViewer
+import dev.omalauncher.ui.LocalPanelBack
+import dev.omalauncher.ui.Mono
+import dev.omalauncher.ui.OverlayPanel
+import dev.omalauncher.theme.Palette
+import dev.omalauncher.theme.ThemeStore
+import dev.omalauncher.ui.PanelGap
+import dev.omalauncher.ui.PanelPadding
+import dev.omalauncher.ui.ReadingWidth
+import dev.omalauncher.ui.RefreshButton
+import dev.omalauncher.ui.TextSize
+import dev.omalauncher.ui.bleed
+import dev.omalauncher.ui.home.Gestures
+import dev.omalauncher.ui.settings.rememberWallpaperChooser
+
+enum class StoreTab(
+    internal val kind: OwlKind?,
+    @StringRes internal val chip: Int,
+) {
+    Widgets(OwlKind.Widget, R.string.store_kind_widgets),
+    Apps(OwlKind.App, R.string.store_kind_apps),
+    Panels(OwlKind.Panel, R.string.store_kind_panels),
+    Wallpapers(OwlKind.Wallpaper, R.string.store_chip_wallpapers),
+    Themes(null, R.string.store_chip_themes),
+}
+
+internal val WideStore = 720.dp
+
+internal fun storePaneWidth(width: Dp) = (width * 0.42f).coerceIn(340.dp, 520.dp)
+
+@Composable
+fun StoreScreen(
+    engine: WidgetEngine,
+    agents: List<Agent>,
+    page: Int,
+    themes: ThemeStore,
+    gestures: Gestures,
+    onDismiss: () -> Unit,
+    onOpenApp: (String) -> Unit,
+    initialTab: StoreTab = StoreTab.Widgets,
+    fullScreen: Boolean = false,
+) {
+    var tab by remember { mutableStateOf(initialTab) }
+    val scope = rememberCoroutineScope()
+    val chooser = rememberWallpaperChooser(themes)
+    val placings = remember { mutableStateOf<List<Placing>>(emptyList()) }
+    var placing by placings
+    val filters =
+        remember {
+            OwlKind.entries.associateWith { StoreFilter() }.also { if (fullScreen) it.getValue(OwlKind.Widget).tab = FULL_SCREEN }
+        }
+    val themeFilter = remember { ThemeFilter() }
+    val switchScroll = rememberScrollState(if (initialTab == StoreTab.Themes) Int.MAX_VALUE else 0)
+    val switch = @Composable { StoreSwitch(tab, switchScroll) { tab = it } }
+    when (val kind = tab.kind) {
+        null -> ThemeShelf(themes, themeFilter, scope, switch, onDismiss)
+        else -> key(kind) { WidgetShelf(engine, agents, page, kind, filters.getValue(kind), themes, gestures, scope, placings, switch, onDismiss, onOpenApp) }
+    }
+    placing.firstOrNull()?.let { p ->
+        val next = { placing = placing.drop(1) }
+        when {
+            p.kind == OwlKind.Panel -> PanelGestureDialog(engine, gestures, p.name, p.file, next)
+            p.kind == OwlKind.Wallpaper -> WallpaperPlaceDialog(engine, themes, chooser, p.name, p.file, next)
+        }
+    }
+}
+
+@Composable
+private fun WidgetShelf(
+    engine: WidgetEngine,
+    agents: List<Agent>,
+    page: Int,
+    kind: OwlKind,
+    filter: StoreFilter,
+    themes: ThemeStore,
+    gestures: Gestures,
+    scope: CoroutineScope,
+    placings: MutableState<List<Placing>>,
+    switch: @Composable () -> Unit,
+    onDismiss: () -> Unit,
+    onOpenApp: (String) -> Unit,
+) {
+    val theme = themes.picked
+    val market = engine.market(kind)
+    val faces = engine.faceMarket.takeIf { kind == OwlKind.Widget }
+    val shelves = listOfNotNull(market, faces)
+    val marketRatings = remember(market.entries) { StoreRating.byEntry(market.entries) }
+    val faceRatings = remember(faces?.entries) { faces?.let { StoreRating.byEntry(it.entries) }.orEmpty() }
+    val ratingsOf = { l: Listed -> (if (l.market === faces) faceRatings else marketRatings)[l.e.id].orEmpty() }
+    var open by remember { mutableStateOf<Pair<OwlKind, String>?>(null) }
+    var message by remember { mutableStateOf<StoreMessage?>(null) }
+    var viewing by remember { mutableStateOf<Viewed?>(null) }
+    var placing by placings
+    val shelf = remember(market, faces, filter) { Shelf(market, faces, filter) }
+    LaunchedEffect(kind) { for (m in shelves) launch { m.refresh() } }
+    val detail = open?.let { (k, id) -> shelves.firstOrNull { it.kind == k }?.let { m -> m.entries.firstOrNull { it.id == id }?.let { Listed(m, it) } } }
+    val back = {
+        open = null
+        message = null
+    }
+    BoxWithConstraints {
+        val wide = maxWidth - (PanelGap + PanelPadding) * 2 >= WideStore
+        val alone = detail?.takeIf { !wide }
+        OverlayPanel(
+            alone?.e?.name ?: stringResource(storeTitle(kind)),
+            onDismiss,
+            onBack = if (alone != null) back else LocalPanelBack.current,
+            scrollsUnderBars = true,
+            actions = {
+                if (alone == null) {
+                    RefreshButton(shelves.any { it.loading }) { for (m in shelves) scope.launch { m.refresh() } }
+                }
+            },
+        ) {
+            BoxWithConstraints {
+                val paneWidth = storePaneWidth(maxWidth)
+                val picked = if (wide) detail ?: shelf.first else detail
+                val select = { l: Listed ->
+                    open = l.market.kind to l.e.id
+                    message = null
+                }
+                val showDetail = @Composable { l: Listed, modifier: Modifier ->
+                    val (market, e) = l
+                    val pick = { open = market.kind to e.id }
+                    val companions = companionsOf(engine, e)
+                    var skipped by remember(l.key) { mutableStateOf(emptySet<String>()) }
+                    LaunchedEffect(l.key) { for (m in e.goesWith.map { engine.market(it.kind) }.distinct()) launch { m.refreshIfStale() } }
+                    suspend fun installCompanion(c: Listed): StoreMessage? {
+                        c.market.install(c.e, page)?.let { return it }
+                        val file = c.market.installedVersion(c.e)?.file ?: return null
+                        if (c.isDrawer) gestures.swipeUp = file else if (c.market.kind in PLACED) placing += Placing(c.market.kind, c.e.name, file)
+                        return null
+                    }
+                    Detail(
+                        market = market,
+                        e = e,
+                        theme = theme,
+                        linux = engine.linux,
+                        page = page,
+                        message = message,
+                        ratings = ratingsOf(l),
+                        modifier = modifier,
+                        onView = { image, whole -> viewing = Viewed(image, whole) },
+                        onOpen = { market.installedVersion(e)?.let { onOpenApp(it.file) } },
+                        placement = market.installedVersion(e)?.let { placement(market.kind, it.file, gestures, themes) },
+                        onPlace = { market.installedVersion(e)?.let { placing = listOf(Placing(market.kind, e.name, it.file)) } },
+                        companions = companions,
+                        skipped = skipped,
+                        drawerOpens = swipeUpText(engine, gestures),
+                        onSkip = { c -> skipped = if (c.key in skipped) skipped - c.key else skipped + c.key },
+                        onInstallCompanion = { c ->
+                            pick()
+                            scope.launch { message = installCompanion(c) }
+                        },
+                        onInstall = {
+                            pick()
+                            scope.launch {
+                                val fresh = market.installedVersion(e) == null
+                                val along = if (fresh) companions.filter { it.canInstall && it.key !in skipped } else emptyList()
+                                message = market.install(e, page)
+                                if (message != null) return@launch
+                                val file = market.installedVersion(e)?.file
+                                if (fresh && file != null && market.kind in PLACED) placing = listOf(Placing(market.kind, e.name, file))
+                                message = along.mapNotNull { installCompanion(it) }.firstOrNull()
+                                if (message == null && market.kind == OwlKind.Widget && placing.isEmpty()) onDismiss()
+                            }
+                        },
+                        onAddPages = {
+                            pick()
+                            scope.launch { message = market.addPages(e) }
+                        },
+                        onRemove = {
+                            pick()
+                            message = null
+                            val file = market.installedVersion(e)?.file
+                            market.remove(e)
+                            if (market.kind == OwlKind.Panel && file != null) gestures.forget(file)
+                            if (market.kind == OwlKind.Wallpaper && file != null) themes.forgetWallpaper(file)
+                        },
+                    )
+                }
+                val list = @Composable { modifier: Modifier ->
+                    Column(modifier) {
+                        switch()
+                        StoreList(engine, market, faces, agents, page, theme, filter, shelf, ratingsOf, if (wide) picked?.key else null, Modifier.weight(1f), select, onDismiss, onOpenApp)
+                    }
+                }
+                when {
+                    wide ->
+                        Row {
+                            list(Modifier.weight(1f))
+                            Box(Modifier.padding(horizontal = 12.dp).width(1.dp).fillMaxHeight().background(Palette.border))
+                            val pane = Modifier.width(paneWidth).fillMaxHeight()
+                            if (picked != null) {
+                                showDetail(picked, pane)
+                            } else {
+                                Box(pane, contentAlignment = Alignment.Center) {
+                                    BasicText(stringResource(pickText(kind)), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
+                                }
+                            }
+                        }
+                    detail != null -> {
+                        BackHandler(onBack = back)
+                        showDetail(detail, Modifier.padding(top = 8.dp).widthIn(max = ReadingWidth).align(Alignment.TopCenter))
+                    }
+                    else -> list(Modifier)
+                }
+            }
+        }
+        viewing?.let {
+            BackHandler { viewing = null }
+            val whole by produceState(it.image, it) { it.whole?.invoke()?.let { b -> value = b } }
+            ImageViewer(whole, title = null) { viewing = null }
+        }
+    }
+}
+
+@StringRes
+private fun storeTitle(kind: OwlKind) =
+    when (kind) {
+        OwlKind.App -> R.string.store_apps_title
+        OwlKind.Panel -> R.string.store_panels_title
+        OwlKind.Wallpaper -> R.string.store_wallpapers_title
+        else -> R.string.store_widgets_title
+    }
+
+@Composable
+private fun StoreSwitch(
+    tab: StoreTab,
+    scroll: ScrollState,
+    onSwitch: (StoreTab) -> Unit,
+) {
+    Row(
+        Modifier.bleed(PanelPadding).horizontalScroll(scroll).padding(horizontal = PanelPadding).padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (t in StoreTab.entries) {
+            Chip(stringResource(t.chip), selected = t == tab) { onSwitch(t) }
+        }
+    }
+}
+
+@StringRes
+private fun pickText(kind: OwlKind) =
+    when (kind) {
+        OwlKind.Widget -> R.string.store_pick_widget
+        OwlKind.Face -> R.string.store_pick_face
+        OwlKind.App -> R.string.store_pick_app
+        OwlKind.Panel -> R.string.store_pick_panel
+        OwlKind.Keybar -> R.string.store_pick_keybar
+        OwlKind.Strip -> R.string.store_pick_strip
+        OwlKind.Wallpaper -> R.string.store_pick_wallpaper
+    }

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The settings hub (ui/SettingsScreen.kt). -->
+<resources>
+    <string name="settings_title">einstellungen</string>
+
+    <string name="settings_style">stil</string>
+    <string name="settings_style_subtitle">theme, hintergrund, startbildschirm</string>
+    <string name="settings_pages">seiten</string>
+    <plurals name="settings_pages_subtitle">
+        <item quantity="one">%1$d seite · anordnen, bearbeiten, entfernen</item>
+        <item quantity="other">%1$d seiten · anordnen, bearbeiten, entfernen</item>
+    </plurals>
+    <string name="settings_gestures">gesten</string>
+    <!-- What swiping up and down on home open: a panel's name, or nothing. -->
+    <string name="settings_gestures_subtitle">hoch: %1$s · runter: %2$s</string>
+    <string name="settings_language">sprache</string>
+    <!-- Following the language the phone is set to, rather than one picked here. -->
+    <string name="settings_language_phone">sprache des smartphones</string>
+    <string name="settings_linux">linux</string>
+    <string name="settings_linux_installed">installiert · entfernen</string>
+    <string name="settings_linux_stopped">installiert · gestoppt</string>
+    <!-- %2$s is the setup stage, like "download arch linux". -->
+    <string name="settings_linux_installing_percent">wird installiert %1$d%% · %2$s</string>
+    <string name="settings_linux_installing">wird installiert · %1$s</string>
+    <string name="settings_linux_failed">einrichtung gestoppt · nochmal versuchen</string>
+    <string name="settings_linux_removing">wird entfernt…</string>
+    <string name="settings_linux_not_installed">nicht installiert · hol dir Arch Linux für terminal-apps und agenten</string>
+    <string name="settings_agents">coding-agenten</string>
+    <string name="settings_agents_default">standard: %1$s</string>
+    <string name="settings_agents_install">Claude Code, OpenCode, … installieren</string>
+    <string name="settings_needs_linux">braucht linux</string>
+    <string name="settings_packages">pakete</string>
+    <string name="settings_packages_subtitle">Linux-apps und -tools mit pacman und dem AUR installieren</string>
+    <string name="settings_home_app">standard-start-app</string>
+    <string name="settings_home_app_subtitle">mach Orvi Launcher zu deinem startbildschirm</string>
+    <string name="settings_local_network">lokales netzwerk</string>
+    <string name="settings_local_network_subtitle">lässt widgets und linux deinen drucker, home assistant, … erreichen</string>
+    <string name="settings_permissions">berechtigungen</string>
+    <string name="settings_permissions_subtitle">mikrofon, standort, dateien, …</string>
+
+    <string name="permissions_note">widgets und agenten können alles nutzen, was hier an ist. die schalter hat android: einschalten fragt nach, ausschalten öffnet die android-einstellungen dazu</string>
+    <string name="permissions_mic_uses">das mikro in der eingabeleiste, Sprechen, widgets, die zuhören</string>
+    <string name="permissions_location_uses">ungefähr · widgets wie das wetter, solange sie zu sehen sind · agenten mit omalauncher location</string>
+    <string name="permissions_calendar_uses">deine termine, nur lesen · kalender-widgets · agenten mit omalauncher calendar</string>
+    <string name="permissions_call_log">anrufliste</string>
+    <string name="permissions_call_log_uses">deine anrufe, und löschen, was du wegwischst · telefon-apps</string>
+    <string name="permissions_sms">sms</string>
+    <string name="permissions_sms_uses">deine sms, und senden, was du schreibst · nachrichten-apps und -widgets</string>
+    <string name="permissions_contacts">kontakte</string>
+    <string name="permissions_contacts_uses">namen und nummern, nur lesen · telefon-apps</string>
+    <string name="permissions_phone">anrufen</string>
+    <string name="permissions_phone_uses">anrufe, die du in einer telefon-app startest</string>
+    <string name="permissions_kept_calls">gemerkte anrufe</string>
+    <string name="permissions_kept_calls_uses">whatsapp, messenger und ohne anrufliste die anrufe des smartphones, aus ihren benachrichtigungen · nur auf dem smartphone · aus vergisst sie</string>
+    <string name="permissions_bluetooth">bluetooth</string>
+    <string name="permissions_bluetooth_uses">akkus und einstellungen deiner AirPods · AirPods-widgets · agenten mit omalauncher airpods</string>
+    <string name="permissions_notifications_uses">linux, solange es läuft, widgets, die dich benachrichtigen</string>
+    <string name="permissions_notification_access">benachrichtigungszugriff</string>
+    <string name="permissions_notification_access_uses">benachrichtigungspunkte, was gerade läuft und bitte nicht stören für widgets</string>
+
+    <string name="settings_android">android-einstellungen</string>
+    <string name="settings_android_subtitle">die systemeinstellungen des smartphones</string>
+    <string name="settings_licenses">lizenzen</string>
+    <string name="settings_licenses_subtitle">open-source-software in Orvi Launcher</string>
+    <string name="settings_hall_of_fame">ruhmeshalle</string>
+    <string name="hall_of_fame_empty">noch keine posts</string>
+    <string name="hall_of_fame_offline">die posts von X konnten nicht geladen werden</string>
+    <string name="hall_of_fame_intro">eine handverlesene liste von startbildschirmen und coolen setups aus der community. willst du deins hier sehen? tagge %1$s auf X.</string>
+
+    <string name="settings_widget_updates">widgets</string>
+    <string name="settings_launcher_updates">launcher</string>
+    <string name="settings_launcher_update_available">ein neues Orvi Launcher ist bei Google Play</string>
+    <string name="settings_launcher_update_failed">Google Play konnte Orvi Launcher nicht aktualisieren</string>
+    <string name="settings_update_all">alle aktualisieren</string>
+    <string name="settings_store_unreachable">store gerade nicht erreichbar</string>
+    <!-- %1$s lists the edited widgets with their versions. -->
+    <string name="settings_updates_held">von dir bearbeitet, also hier nicht aktualisiert: %1$s · ein update im store ersetzt deine änderungen</string>
+    <string name="permissions_steps">körperliche aktivität</string>
+    <string name="permissions_steps_uses">deine schritte heute, vom schrittzähler · schritt-widgets · agenten mit omalauncher steps</string>
+    <string name="permissions_screen_agent">bildschirmsperre und agenten</string>
+    <string name="permissions_screen_agent_uses">eine bedienungshilfe · doppeltippen sperrt den bildschirm · agenten in linux lesen den bildschirm, machen screenshots und tippen und schreiben in apps, die du erlaubst · die blase von sprechen erscheint über anderen apps</string>
+    <string name="screen_agent_description">Lässt Orvi Launcher den Bildschirm sperren, wenn du doppelt auf den Startbildschirm tippst oder ein Widget darum bittet. Lässt die Coding-Agenten in Orvi Launchers Linux lesen, was auf dem Bildschirm ist, Screenshots machen und in einer App tippen und schreiben, sobald du sie erlaubst, und zeigt während eines Gesprächs die Blase von Orvi Launchers Sprechen über anderen Apps. Ausschalten vergisst die erlaubten Apps.</string>
+    <string name="backup_title">sicherung</string>
+    <string name="backup_subtitle">startbildschirm, widgets und stil exportieren oder importieren</string>
+    <string name="backup_export">exportieren</string>
+    <string name="backup_left_out">nicht in der datei: linux und alles darin, verbundene geräte sowie in widgets gespeicherte passwörter und schlüssel. wird der launcher deinstalliert, sind sie gelöscht.</string>
+    <string name="backup_exporting">wird exportiert…</string>
+    <string name="backup_exported">exportiert</string>
+    <string name="backup_export_failed">export fehlgeschlagen: %1$s</string>
+    <string name="backup_import">importieren</string>
+    <string name="backup_reading">datei wird gelesen…</string>
+    <string name="backup_restarting">startet neu…</string>
+    <string name="backup_cant_read">datei konnte nicht gelesen werden: %1$s</string>
+    <string name="backup_not_an_export">diese datei ist kein omalauncher-export oder beschädigt</string>
+    <string name="backup_newer">von omalauncher %1$s erstellt, neuer als dieser hier. aktualisiere zuerst diesen launcher.</string>
+    <string name="backup_confirm_title">diese datei importieren?</string>
+    <string name="backup_made">exportiert am %1$s von omalauncher %2$s</string>
+    <string name="backup_imported">importiert</string>
+    <string name="backup_import_failed">der import ist fehlgeschlagen. hier ist alles wie vorher.</string>
+    <string name="backup_no_picker">dieses smartphone hat keine dateiauswahl</string>
+    <string name="backup_export_about">speichert, was du ankreuzt, in einer datei. importiere sie in einer anderen installation, etwa der von github.</string>
+    <string name="backup_contents">in der datei: %1$s</string>
+    <string name="backup_part_home">startbildschirm und widgets</string>
+    <string name="backup_part_home_about">seiten, ordner, widgets und ihre gespeicherten werte</string>
+    <string name="backup_part_style">stil</string>
+    <string name="backup_part_style_about">aussehen, gesten, deine eigenen themes und hintergründe</string>
+    <string name="backup_part_settings">weitere einstellungen</string>
+    <string name="backup_part_settings_about">sprache, sprechen, editor</string>
+    <string name="backup_import_about">ersetzt, was hier ist, durch den inhalt der datei. deine anderen widgets bleiben. das lässt sich nicht rückgängig machen: exportiere vorher, was du behalten willst. der launcher startet neu, offene linux-apps werden geschlossen.</string>
+    <string name="backup_imported_todo">ist das eine neue installation, richte das neu ein: berechtigungen, omalauncher als start-app, smartphone-ordner, live-hintergrund, linux, verbundene geräte, angeheftete app-verknüpfungen sowie passwörter und schlüssel in widgets, falls du sie nicht importiert hast.</string>
+    <string name="backup_left_out_with_keys">nicht in der datei: linux und alles darin sowie verbundene geräte. wird der launcher deinstalliert, sind sie gelöscht.</string>
+    <string name="backup_part_keys">passwörter und schlüssel</string>
+    <string name="backup_part_keys_about">die in widgets gespeicherten, gesichert mit einem passwort deiner wahl</string>
+    <string name="backup_replaced">diese widgets gibt es hier und in der datei. die aus der datei ersetzen deine, samt gespeicherten werten: %1$s</string>
+    <string name="backup_password">passwort</string>
+    <string name="backup_password_again">passwort wiederholen</string>
+    <string name="backup_password_new">wähle ein passwort</string>
+    <string name="backup_password_about">es sichert die passwörter und schlüssel in der datei. ohne es lassen sie sich nicht importieren, und niemand kann es wiederherstellen.</string>
+    <string name="backup_password_import">die datei enthält passwörter und schlüssel. gib ihr passwort ein oder lass das feld leer, um ohne sie zu importieren.</string>
+    <string name="backup_password_wrong">falsches passwort</string>
+    <string name="backup_password_short">mindestens %1$d zeichen</string>
+    <string name="backup_passwords_differ">die passwörter stimmen nicht überein</string>
+    <string name="backup_part_linux_apps">linux-apps</string>
+    <string name="backup_part_linux_apps_about">eine liste der von dir installierten. einstellungen › pakete kann sie nach einem import wieder installieren.</string>
+    <string name="backup_part_none">keine</string>
+    <string name="settings_packages_missing">%1$d nicht installiert. tippe zum installieren</string>
+</resources>

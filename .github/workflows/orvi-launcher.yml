@@ -1,0 +1,100 @@
+name: Orvi Launcher APK
+
+on:
+  push:
+    branches: [orvi-launcher]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orvi-launcher
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Install the NDK, cmake and bsdtar
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq libarchive-tools
+          ndk=$(sed -n 's/^NDK_VERSION=//p' scripts/fetch-proot.sh)
+          cmake=$(sed -n 's/^CMAKE_VERSION=//p' scripts/fetch-sherpa.sh)
+          sm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -d "$ANDROID_HOME/ndk/$ndk" ] || yes | "$sm" --install "ndk;$ndk" >/dev/null
+          [ -d "$ANDROID_HOME/cmake/$cmake" ] || yes | "$sm" --install "cmake;$cmake" >/dev/null
+
+      - uses: actions/cache/restore@v6
+        id: native
+        with:
+          path: |
+            app/libs
+            app/src/main/jniLibs
+            app/src/main/cpp/ghostty-vt
+          key: orvi-native-${{ hashFiles('scripts/fetch-*.sh', 'patches/proot/**') }}
+
+      - name: Build proot, the terminal engine and speech recognition
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          scripts/fetch-proot.sh
+          scripts/fetch-ghostty-vt.sh
+          JAVA_HOME=$JAVA_HOME_17_X64 scripts/fetch-sherpa.sh
+
+      - name: Keep the native libraries
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            app/libs
+            app/src/main/jniLibs
+            app/src/main/cpp/ghostty-vt
+          key: ${{ steps.native.outputs.cache-primary-key }}
+
+      - name: Test
+        run: ./gradlew :owl:test :app:testFossDebugUnitTest
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-reports
+          path: '*/build/reports/tests/'
+          if-no-files-found: ignore
+
+      - name: Build the APK
+        run: ./gradlew :app:assembleFossRelease
+
+      - name: Name the APK
+        id: apk
+        run: |
+          version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk OrviLauncher.apk
+          echo "tag=orvi-v$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OrviLauncher-apk
+          path: OrviLauncher.apk
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.apk.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" OrviLauncher.apk --clobber
+          else
+            gh release create "$TAG" OrviLauncher.apk --target "$GITHUB_SHA" --title "Orvi Launcher ${TAG#orvi-v}" \
+              --notes "Скачай OrviLauncher.apk на телефон (arm64, Android 10+) и открой. На основе Omalauncher (MIT) Саймона Шуберта."
+          fi
