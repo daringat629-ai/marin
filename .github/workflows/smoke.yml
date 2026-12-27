@@ -1,0 +1,47 @@
+name: smoke debug
+'on':
+  push:
+    branches:
+    - orvi-smoke-debug
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v7
+      with:
+        name: OrviLauncher-apk
+        run-id: 52108298363
+        github-token: ${{ github.token }}
+    - name: Allow KVM
+      run: 'echo ''KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"''
+        | sudo tee /etc/udev/rules.d/99-kvm.rules
+
+        sudo udevadm control --reload-rules
+
+        sudo udevadm trigger --name-match=kvm
+
+        '
+    - name: Run the launcher in an emulator
+      run: "sdk=\"$ANDROID_HOME/cmdline-tools/latest/bin\"\nexport PATH=\"$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH\"\
+        \nimage='system-images;android-34;google_apis;x86_64'\nyes | \"$sdk/sdkmanager\"\
+        \ --install emulator platform-tools \"$image\" >/dev/null\nexport ANDROID_AVD_HOME=\"\
+        $HOME/.android/avd\"\nmkdir -p \"$ANDROID_AVD_HOME\" smoke-out\necho no |\
+        \ \"$sdk/avdmanager\" create avd -n orvi -k \"$image\" -d pixel_6\nemulator\
+        \ -avd orvi -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu\
+        \ swiftshader_indirect -memory 4096 -partition-size 6000 >smoke-out/emulator.log\
+        \ 2>&1 &\nemulator=$!\nfor _ in $(seq 150); do\n  kill -0 $emulator || { tail\
+        \ -30 smoke-out/emulator.log; exit 1; }\n  [ \"$(timeout 10 adb shell getprop\
+        \ sys.boot_completed 2>/dev/null | tr -d '\\r')\" = 1 ] && break\n  sleep\
+        \ 2\ndone\nadb devices\npython3 scripts/smoke/novapanel.py smoketoken1234567890\
+        \ &\npython3 scripts/smoke/run.py OrviLauncher.apk smoke-out\n"
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: smoke
+        path: smoke-out
+        if-no-files-found: ignore
